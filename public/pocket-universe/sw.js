@@ -1,6 +1,6 @@
 // Offline support: try the network first (so updates show up), fall back to the cache when offline.
-const CACHE = 'pocket-universe-v12';
-const CORE = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
+const CACHE = 'pocket-universe-v13';
+const CORE = ['./', './index.html', './physics.js', './daily.js', './worker.js', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));

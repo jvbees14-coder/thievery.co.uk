@@ -42,6 +42,7 @@ import * as Maps from './maps.js';
 import * as Daily from './daily.js';
 import * as Decks from './decks.js';
 import * as Lockup from './lockup.js';
+import * as Universe from './universe.js';
 import { send, fail, originOk, currentUser, requireUser, readBody } from './plumbing.js';
 import { readView, render } from './views.js';
 import * as Tools from './tools.js';
@@ -323,9 +324,9 @@ export function handle(req, res, url) {
   // throws. This runs before the promise below catches anything, so an
   // unguarded decode here is an exception with nothing underneath it to land
   // on — which takes the whole process, card game and all.
-  let head, a, b;
+  let head, a, b, c;
   try {
-    [head, a, b] = pathname
+    [head, a, b, c] = pathname
       .replace(/^\/api\/site\/?/, '')
       .split('/')
       .map((s) => decodeURIComponent(s || ''));
@@ -389,6 +390,46 @@ export function handle(req, res, url) {
         const counted = Lockup.record(user.id, day, result);
         if (counted) Stats.recordLockup(user.id, { waves: result.waves, room: Lockup.ROOM_IDS[Lockup.tableFor(day).room], stopped: result.stopped, daily: true });
         return send(res, 200, { counted: counted && day === key, result: { waves: result.waves, kept: result.kept }, ...Lockup.today(user.id) });
+      }
+
+      // Pocket Universe's daily puzzle (universe.js). Anybody may read the
+      // board. To be on it, a member sends the moves of a solve and they are
+      // replayed through the game's own physics; the board holds what that
+      // found. A solve begun before midnight is tried against yesterday too.
+      if (head === 'universe' && a === 'daily' && method === 'GET') {
+        const viewer = currentUser(req);
+        return send(res, 200, Universe.today(viewer ? viewer.id : null));
+      }
+      if (head === 'universe' && a === 'daily' && method === 'POST') {
+        const user = requireUser(req);
+        const { day = '', actions } = await readBody(req);
+        const key = Universe.todayKey(), before = Universe.todayKey(Date.now() - 86_400_000);
+        if (day !== key && day !== before) return send(res, 400, { error: 'That was another day\'s puzzle, so it is not on today\'s board.' });
+        if (Universe.hasSolved(user.id, day)) return send(res, 200, { counted: false, ...Universe.today(user.id) });
+        const result = await Universe.replay(user.id, day, actions);
+        if (result.busy) return send(res, 503, { error: 'The board is busy. Your solve is not lost: try again in a moment.' });
+        if (!result.ok || !result.won) return send(res, 400, { error: 'That solve could not be played back, so it is not on the board.' });
+        const counted = Universe.record(user.id, day, result);
+        return send(res, 200, { counted: counted && day === key, result: { moves: result.moves, ticks: result.ticks }, ...Universe.today(user.id) });
+      }
+
+      // Pocket Universe's public gallery (universe.js). Anybody may browse it
+      // and load from it; publishing, liking and reporting need an account.
+      // An entry can be taken down by whoever published it, or by the admin.
+      if (head === 'universe' && a === 'gallery') {
+        const viewer = currentUser(req);
+        if (!b && method === 'GET') return send(res, 200, Universe.list(viewer, { sort: url.searchParams.get('sort'), offset: url.searchParams.get('offset') }));
+        if (!b && method === 'POST') {
+          const user = requireUser(req);
+          const id = Universe.publish(user, await readBody(req));
+          return send(res, 200, { id, ...Universe.list(user) });
+        }
+        const id = b, verb = c;
+        if (id && !verb && method === 'GET') return send(res, 200, Universe.get(viewer, id));
+        if (id && !verb && method === 'DELETE') return send(res, 200, Universe.remove(requireUser(req), id));
+        if (id && verb === 'like' && method === 'POST') return send(res, 200, Universe.like(requireUser(req), id));
+        if (id && verb === 'report' && method === 'POST') return send(res, 200, Universe.report(requireUser(req), id));
+        if (id && verb === 'keep' && method === 'POST') return send(res, 200, Universe.keep(requireUser(req), id));
       }
 
       // The members panel. Accounts belong to the whole site rather than to

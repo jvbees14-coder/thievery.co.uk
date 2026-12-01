@@ -25,6 +25,7 @@ import * as Sections from './sections.js';
 import * as Maps from './maps.js';
 import * as Daily from './daily.js';
 import * as Lockup from './lockup.js';
+import * as Universe from './universe.js';
 import * as Review from './review.js';
 import * as Porting from './porting.js';
 import * as Door from './door.js';
@@ -422,6 +423,7 @@ function removeAccount(user) {
   delete data().stats[user.id];
   Daily.removeAllFor(user.id);
   Lockup.removeAllFor(user.id);
+  Universe.removeAllFor(user.id);
   Review.removeAllFor(user.id);
   Sections.removeAllFor(user.id);
   Maps.removeAllFor(user.id);

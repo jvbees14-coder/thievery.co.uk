@@ -206,6 +206,14 @@ canvas#sky.panning { cursor: grabbing; }
 .list .name span { font-size: 12px; color: var(--pu-dim); }
 .list .done { color: var(--pu-good); font: 600 11px var(--pu-mono); }
 .msg { font-size: 12.5px; min-height: 1em; }
+.daily { display: grid; gap: 8px; border: 1px solid var(--pu-line); border-radius: 12px; padding: 10px 12px; }
+.daily-head { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.daily-head > div { flex: 1; min-width: 180px; display: grid; gap: 2px; }
+.daily-head span { font-size: 12.5px; color: var(--pu-dim); }
+.daily-note { font-size: 12.5px; }
+.daily-board { margin: 0; padding-left: 22px; display: grid; gap: 2px; font: 12.5px var(--pu-mono); font-variant-numeric: tabular-nums; }
+.daily-board li span + span { color: var(--pu-dim); margin-left: 10px; }
+.daily-board li.you { color: var(--pu-accent); }
 .msg.err { color: var(--pu-bad); }
 .msg.ok { color: var(--pu-good); }
 
@@ -324,7 +332,7 @@ canvas#sky.panning { cursor: grabbing; }
 </aside>
 
 <footer class="dock" id="dock">
-  <p class="hint" id="hint"><span class="mouse">Drag space to launch · Drag a body to re-aim it · Click to drop into orbit · <kbd>Scroll</kbd> zoom · <kbd>Right-drag</kbd> pan · Double-click to follow · <kbd>Ctrl+Z</kbd> undo</span><span class="touch">Drag space to launch · Drag a body to re-aim it · Tap to drop into orbit · Two fingers to pan and zoom</span></p>
+  <p class="hint" id="hint"><span class="mouse">Drag space to launch · Drag a body to re-aim it · Hold a body, then drag out to place a moon · Click to drop into orbit · <kbd>Scroll</kbd> zoom · <kbd>Right-drag</kbd> pan · <kbd>Ctrl+Z</kbd> undo</span><span class="touch">Drag space to launch · Drag a body to re-aim it · Hold a body, then drag out to place a moon · Two fingers to pan and zoom</span></p>
 
   <div class="minibar" id="minibar" role="toolbar" aria-label="Quick controls">
     <button class="btn outline" id="openControls" aria-expanded="false" aria-controls="controls">Controls</button>
@@ -345,6 +353,11 @@ canvas#sky.panning { cursor: grabbing; }
         <button class="btn" data-scene="binary">Binary stars</button>
         <button class="btn" data-scene="galaxy">Galaxy</button>
         <button class="btn" data-scene="chaos">Chaos</button>
+        <button class="btn" data-scene="figure8">Figure eight</button>
+        <button class="btn" data-scene="rings">Ringed planet</button>
+        <button class="btn" data-scene="disc">Forming planets</button>
+        <button class="btn" data-scene="trojans">Trojans</button>
+        <button class="btn" data-scene="random">Random system</button>
         <button class="btn" data-scene="empty">Empty</button>
       </div>
     </div>
@@ -372,6 +385,7 @@ canvas#sky.panning { cursor: grabbing; }
       <div class="row">
         <button class="btn" id="trailsBtn" aria-pressed="true" title="Orbit trails (T)">Trails</button>
         <button class="btn" id="fieldBtn" aria-pressed="false" title="Show the gravity field (G)">Field</button>
+        <button class="btn" id="habBtn" aria-pressed="false" title="Show where a planet would be temperate (H)">Habitable</button>
         <button class="btn" id="soundBtn" aria-pressed="true" title="Collision sounds (M)">Sound</button>
         <button class="btn" id="centerBtn" title="Recenter (C)">Recenter</button>
       </div>
@@ -380,7 +394,9 @@ canvas#sky.panning { cursor: grabbing; }
       <span class="label">Universe</span>
       <div class="row">
         <button class="btn outline" id="libraryBtn">Save &amp; share</button>
+        <button class="btn outline" id="galleryBtn">Gallery</button>
         <button class="btn outline" id="challengesBtn">Challenges</button>
+        <button class="btn outline" id="recordBtn" title="Record the sky as a video clip (R)">Record</button>
       </div>
     </div>
   </div>
@@ -415,32 +431,53 @@ canvas#sky.panning { cursor: grabbing; }
     <div class="row" style="margin-top:8px"><button class="btn primary" id="loadCode">Load code</button></div>
     <div class="msg" id="loadMsg"></div>
   </div>
+  <div>
+    <h3>Publish to the gallery</h3>
+    <p>Put this universe in the public gallery on thievery.co.uk for anyone to load, under your account's name.</p>
+    <form class="row" id="publishForm" style="margin-top:8px">
+      <input type="text" id="publishName" maxlength="60" placeholder="Name it" aria-label="Gallery name">
+      <button class="btn primary" type="submit">Publish</button>
+    </form>
+    <div class="msg" id="publishMsg"></div>
+  </div>
+</section>
+
+<section class="panel" id="galleryPanel" role="dialog" aria-modal="true" aria-labelledby="galTitle" hidden>
+  <header><h2 id="galTitle">Gallery</h2><button class="btn outline" data-close>Close</button></header>
+  <p>Universes members have published. Load one to play with it; nothing you change goes back to the gallery.</p>
+  <div class="row" role="group" aria-label="Order">
+    <button class="btn" id="galNew" aria-pressed="true">Newest</button>
+    <button class="btn" id="galTop" aria-pressed="false">Most liked</button>
+  </div>
+  <ul class="list" id="galleryList"></ul>
+  <div class="row"><button class="btn outline" id="galMore" hidden>Show more</button></div>
+  <div class="msg" id="galleryMsg"></div>
 </section>
 
 <section class="panel" id="challengePanel" role="dialog" aria-modal="true" aria-labelledby="chPanelTitle" hidden>
   <header><h2 id="chPanelTitle">Challenges</h2><button class="btn outline" data-close>Close</button></header>
   <p>Each challenge sets up a universe and gives you a goal with limited throws or course changes. The predicted path is shorter here, so you'll need to judge it yourself.</p>
-  <ul class="list" id="challengeList"></ul>
+  <div>
+    <h3>Today's puzzle</h3>
+    <div class="daily" id="dailyBox"></div>
+  </div>
+  <div>
+    <h3>Challenges</h3>
+    <ul class="list" id="challengeList"></ul>
+  </div>
 </section>
 
+<script src="physics.js"></script>
+<script src="daily.js"></script>
 <script>
 (() => {
 'use strict';
 
 /* ================= Constants ================= */
-const G = 1;                 // gravitational constant in sim units
-const SOFT2 = 4;             // softening (squared) keeps close passes finite
 const YEAR = 785;            // sim time for one orbit of the 3rd planet in the solar scene
-const MAX_SUB_DT = 0.125;    // largest integration step
-const MIN_SUB_DT = 0.004;    // smallest step, used only during very close passes
-const STEP_ETA = 0.25;       // accuracy factor for adaptive steps
 const STEP_BUDGET_MS = 12;   // physics time allowed per frame before we let the sim fall behind
 const LAUNCH_K = 0.02;       // world-units of drag -> velocity
 const SPEEDS = [0.25, 0.5, 1, 2, 4, 8];
-const MAX_BODIES = 1600;
-const TREE_MIN = 140;        // above this many bodies, use the Barnes–Hut tree
-const THETA2 = 0.55 * 0.55;  // Barnes–Hut opening angle (squared)
-const CELL = 6;              // collision grid cell size
 const HISTORY_EVERY = 0.25;  // seconds of real time between rewind snapshots
 const HISTORY_LEN = 120;     // 30 seconds of rewind
 const UNDO_LEN = 40;
@@ -453,26 +490,21 @@ const MASS_TYPES = [
   { key: 'star',   label: 'Star',       m: 1000 },
   { key: 'bh',     label: 'Black hole', m: 8000, bh: true },
 ];
-const KIND_NAMES = { moon: 'Moon', comet: 'Comet', planet: 'Rocky planet', giant: 'Gas giant', star: 'Star', bh: 'Black hole' };
 
 /* ================= State ================= */
 const canvas = document.getElementById('sky');
 const ctx = canvas.getContext('2d');
 let W = 0, H = 0, DPR = 1;
 const cam = { x: 0, y: 0, zoom: 1, follow: null };
-let bodies = [];
-let nextId = 1;
 let paused = false;
 let speedIdx = 2;
-let simTime = 0;
-let merges = 0;
 let showTrails = true;
 let showField = false;
+let showHabitable = false;
 let massIdx = 2;
 let selected = null;
 let effects = [];
 let gesture = null;
-let spawnQueue = [];
 let actualSpeed = 1;
 let hudTick = 0;
 let undoStack = [];
@@ -485,559 +517,25 @@ let currentScene = 'solar';
 const pointers = new Map();
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/* What the physics (physics.js) tells the page: an impact to hear, a ring
+   to draw, a line to show, a challenge to check, and a body replaced by
+   another, which the camera and the selection follow. */
+Object.assign(hooks, {
+  reduceMotion,
+  impact(energy, total, small, x, y, blackHole, starHit) { playImpact(energy, total, small, toScreen(x, y).x, blackHole, starHit); },
+  effect(e) { effects.push(e); },
+  flash(text) { flashMessage(text); },
+  merging(a, b) { if (challenge) challengeMerge(a, b); },
+  shredded(s) { if (challenge) challengeShred(s); },
+  replaced(from, to) { if (cam.follow === from) cam.follow = to; if (selected === from) selected = to; },
+});
+
 /* ================= Helpers ================= */
-function hsl(h, s, l) {
-  s /= 100; l /= 100;
-  const k = n => (n + h / 30) % 12;
-  const a = s * Math.min(l, 1 - l);
-  const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
-  return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
-}
 const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-const rand = (a, b) => a + Math.random() * (b - a);
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-function gauss() { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
-const packRGB = c => (c[0] << 16) | (c[1] << 8) | c[2];
-const unpackRGB = p => [(p >> 16) & 255, (p >> 8) & 255, p & 255];
-
-function radiusFor(m, bh) { return bh ? 7 + Math.cbrt(m) * 0.2 : Math.max(1.6, 1.9 * Math.cbrt(m)); }
-function kindFor(b) {
-  if (b.bh) return 'bh';
-  if (b.m >= 200) return 'star';
-  if (b.m >= 10) return 'giant';
-  if (b.comet && b.m < 1) return 'comet';
-  return b.m >= 1 ? 'planet' : 'moon';
-}
-function colorFor(b) {
-  if (b.tint && (b.kind === 'moon' || b.kind === 'planet')) return b.tint;
-  switch (b.kind) {
-    case 'bh': return [255, 150, 70];
-    case 'star':
-      if (b.m < 600) return [255, 138, 76];
-      if (b.m < 2500) return [255, 210, 122];
-      if (b.m < 6000) return [255, 244, 220];
-      return [200, 220, 255];
-    case 'giant': return hsl(18 + (b.hue % 36), 62, 62);
-    case 'comet': return [205, 230, 255];
-    case 'planet': return b.debris ? hsl(b.hue, 22, 58) : hsl(b.hue, 48, 62);
-    default: return b.debris ? hsl(b.hue, 18, 60) : hsl(225, 10, 72);
-  }
-}
-function refresh(b) {
-  b.r = radiusFor(b.m, b.bh);
-  // Galaxy dust and fragments are drawn at a visible size but collide only when they really touch.
-  b.cr = (b.tint || b.debris) && b.m < 10 ? b.r * 0.35 : b.r;
-  b.kind = kindFor(b);
-  b.color = colorFor(b);
-}
-function makeBody(x, y, vx, vy, m, opts = {}) {
-  const b = {
-    id: opts.id ?? nextId++, x, y, vx, vy, ax: 0, ay: 0, m,
-    bh: !!opts.bh, comet: !!opts.comet, debris: !!opts.debris, noTidal: !!opts.noTidal,
-    mine: !!opts.mine, target: !!opts.target, group: opts.group || 0, grace: opts.grace || 0,
-    hue: opts.hue ?? rand(0, 360), tint: opts.tint || null, trail: [], ts: 0, heat: 0, flux: 0, sun: null, born: simTime,
-  };
-  refresh(b);
-  return b;
-}
-function nameOf(b) { return `${b.debris ? 'Fragment' : KIND_NAMES[b.kind]} ${b.id}`; }
-
 function toWorld(sx, sy) { return { x: (sx - W / 2) / cam.zoom + cam.x, y: (sy - H / 2) / cam.zoom + cam.y }; }
 function toScreen(x, y) { return { x: (x - cam.x) * cam.zoom + W / 2, y: (y - cam.y) * cam.zoom + H / 2 }; }
 function fmt(v) { return v >= 1000 ? Math.round(v).toLocaleString() : v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2); }
-
-/* ================= Physics: direct sum for small systems ================= */
-let collisionPairs = [];
-let maxAcc2 = 0;
-function computeAccDirect() {
-  const n = bodies.length;
-  for (let i = 0; i < n; i++) { bodies[i].ax = 0; bodies[i].ay = 0; }
-  for (let i = 0; i < n; i++) {
-    const a = bodies[i];
-    for (let j = i + 1; j < n; j++) {
-      const b = bodies[j];
-      const dx = b.x - a.x, dy = b.y - a.y;
-      const r2 = dx * dx + dy * dy;
-      const d2 = r2 + SOFT2;
-      const inv = G / (d2 * Math.sqrt(d2));
-      a.ax += dx * inv * b.m; a.ay += dy * inv * b.m;
-      b.ax -= dx * inv * a.m; b.ay -= dy * inv * a.m;
-      const rr = (a.cr + b.cr) * 0.85;
-      if (r2 < rr * rr && !(a.tint && b.tint)) collisionPairs.push(a, b);
-    }
-    const a2 = a.ax * a.ax + a.ay * a.ay;
-    if (a2 > maxAcc2) maxAcc2 = a2;
-  }
-}
-
-/* ================= Physics: Barnes–Hut tree for big systems =================
-   Bodies are sorted into a quadtree; far-away clumps are treated as one mass at their centre.
-   That turns n² work into roughly n·log n, so galaxies can have ~1000 stars. */
-const tree = { cap: 0, count: 0, m: null, mx: null, my: null, cx: null, cy: null, hs: null, child: null, body: null };
-function tGrow(min) {
-  const cap = Math.max(min, tree.cap * 2, 1024);
-  for (const k of ['m', 'mx', 'my', 'cx', 'cy', 'hs']) { const B = new Float64Array(cap); if (tree[k]) B.set(tree[k]); tree[k] = B; }
-  { const B = new Int32Array(cap * 4); if (tree.child) B.set(tree.child); tree.child = B; }
-  { const B = new Int32Array(cap); if (tree.body) B.set(tree.body); tree.body = B; }
-  tree.cap = cap;
-}
-function tNode(cx, cy, hs) {
-  if (tree.count >= tree.cap) tGrow(tree.count + 1);
-  const i = tree.count++;
-  tree.m[i] = 0; tree.mx[i] = 0; tree.my[i] = 0; tree.cx[i] = cx; tree.cy[i] = cy; tree.hs[i] = hs; tree.body[i] = -1;
-  return i;
-}
-function tInsert(i) {
-  const B = bodies[i]; const x = B.x, y = B.y, m = B.m;
-  let node = 0, depth = 0;
-  for (;;) {
-    tree.m[node] += m; tree.mx[node] += m * x; tree.my[node] += m * y;
-    const b = tree.body[node];
-    if (b === -1) { tree.body[node] = i; return; }
-    if (b === -3) return;                         // overfull bucket (bodies on top of each other)
-    const cx = tree.cx[node], cy = tree.cy[node];
-    if (b >= 0) {
-      if (depth >= 48) { tree.body[node] = -3; return; }
-      const h = tree.hs[node] / 2;
-      const c0 = tNode(cx - h, cy - h, h); tNode(cx + h, cy - h, h); tNode(cx - h, cy + h, h); tNode(cx + h, cy + h, h);
-      for (let q = 0; q < 4; q++) tree.child[node * 4 + q] = c0 + q;
-      const O = bodies[b];
-      const cb = c0 + (O.x >= cx ? 1 : 0) + (O.y >= cy ? 2 : 0);
-      tree.body[cb] = b; tree.m[cb] = O.m; tree.mx[cb] = O.m * O.x; tree.my[cb] = O.m * O.y;
-      tree.body[node] = -2;
-    }
-    node = tree.child[node * 4 + (x >= cx ? 1 : 0) + (y >= cy ? 2 : 0)];
-    depth++;
-  }
-}
-function buildTree() {
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const b of bodies) { if (b.x < minX) minX = b.x; if (b.x > maxX) maxX = b.x; if (b.y < minY) minY = b.y; if (b.y > maxY) maxY = b.y; }
-  if (tree.cap < bodies.length * 3) tGrow(bodies.length * 3);
-  tree.count = 0;
-  tNode((minX + maxX) / 2, (minY + maxY) / 2, Math.max(maxX - minX, maxY - minY) / 2 + 1);
-  for (let i = 0; i < bodies.length; i++) tInsert(i);
-}
-const tStack = new Int32Array(8192);
-function treeForce(i) {
-  const B = bodies[i]; const x = B.x, y = B.y;
-  let ax = 0, ay = 0, sp = 0;
-  tStack[sp++] = 0;
-  while (sp) {
-    const node = tStack[--sp];
-    const m = tree.m[node];
-    if (m === 0) continue;
-    const b = tree.body[node];
-    if (b === i) continue;
-    const dx = tree.mx[node] / m - x, dy = tree.my[node] / m - y;
-    const r2 = dx * dx + dy * dy;
-    const s = tree.hs[node] * 2;
-    if (b >= 0 || b === -3 || s * s < THETA2 * r2) {
-      const d2 = r2 + SOFT2;
-      const inv = G * m / (d2 * Math.sqrt(d2));
-      ax += dx * inv; ay += dy * inv;
-    } else {
-      const c = node * 4;
-      tStack[sp++] = tree.child[c]; tStack[sp++] = tree.child[c + 1]; tStack[sp++] = tree.child[c + 2]; tStack[sp++] = tree.child[c + 3];
-    }
-  }
-  B.ax = ax; B.ay = ay;
-  const a2 = ax * ax + ay * ay;
-  if (a2 > maxAcc2) maxAcc2 = a2;
-}
-/* Collision detection with a spatial hash: only nearby bodies are compared. */
-let gHead = new Int32Array(0), gNext = new Int32Array(0), gX = new Int32Array(0), gY = new Int32Array(0), gBig = new Uint8Array(0);
-const hashCell = (ix, iy, mask) => (Math.imul(ix, 73856093) ^ Math.imul(iy, 19349663)) & mask;
-function gridCollisions() {
-  const n = bodies.length;
-  let size = 1; while (size < n * 2) size <<= 1;
-  const mask = size - 1;
-  if (gHead.length !== size) gHead = new Int32Array(size);
-  gHead.fill(-1);
-  if (gNext.length < n) { gNext = new Int32Array(n * 2); gX = new Int32Array(n * 2); gY = new Int32Array(n * 2); gBig = new Uint8Array(n * 2); }
-  const big = [];
-  for (let i = 0; i < n; i++) {
-    const b = bodies[i];
-    if (b.cr * 0.85 * 2 > CELL) { gBig[i] = 1; big.push(i); continue; }
-    gBig[i] = 0;
-    const ix = Math.floor(b.x / CELL), iy = Math.floor(b.y / CELL);
-    gX[i] = ix; gY[i] = iy;
-    const h = hashCell(ix, iy, mask);
-    gNext[i] = gHead[h]; gHead[h] = i;
-  }
-  for (let i = 0; i < n; i++) {
-    if (gBig[i]) continue;
-    const a = bodies[i], ix = gX[i], iy = gY[i];
-    for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) {
-      const cx = ix + ox, cy = iy + oy;
-      for (let j = gHead[hashCell(cx, cy, mask)]; j !== -1; j = gNext[j]) {
-        if (j <= i || gX[j] !== cx || gY[j] !== cy) continue;
-        const b = bodies[j];
-        if (a.tint && b.tint) continue;   // galaxy stars pass each other, as real ones do
-        const dx = b.x - a.x, dy = b.y - a.y, rr = (a.cr + b.cr) * 0.85;
-        if (dx * dx + dy * dy < rr * rr) collisionPairs.push(a, b);
-      }
-    }
-  }
-  for (const i of big) {
-    const a = bodies[i];
-    for (let j = 0; j < n; j++) {
-      if (j === i || (gBig[j] && j < i)) continue;
-      const b = bodies[j];
-      const dx = b.x - a.x, dy = b.y - a.y, rr = (a.cr + b.cr) * 0.85;
-      if (dx * dx + dy * dy < rr * rr) collisionPairs.push(a, b);
-    }
-  }
-}
-
-function computeAcc() {
-  collisionPairs.length = 0;
-  maxAcc2 = 0;
-  if (bodies.length < TREE_MIN) { computeAccDirect(); return; }
-  buildTree();
-  for (let i = 0; i < bodies.length; i++) treeForce(i);
-  gridCollisions();
-}
-
-/* Smaller steps when something is being pulled hard (a close pass), so it doesn't get flung out by rounding error. */
-function stepSize() {
-  // Big systems (galaxies) are loosely bound dust, so they can take longer steps.
-  const maxH = bodies.length >= TREE_MIN ? 0.25 : MAX_SUB_DT;
-  if (!maxAcc2) return maxH;
-  const h = STEP_ETA * Math.sqrt(Math.sqrt(SOFT2) / Math.sqrt(maxAcc2));
-  return Math.max(MIN_SUB_DT, Math.min(maxH, h));
-}
-
-/* ================= Collisions, debris, tidal breakup ================= */
-
-/* How hard a hit has to be to break a body up. The measure is the impact
-   energy per unit of total mass, Q, against the energy that disperses half
-   of a body of that mass, Q* ≈ 1.9 × its gravitational binding energy per
-   unit mass (0.6·G·M/R), the factor Leinhardt & Stewart (2012) found for
-   bodies held together by gravity alone. At Q = Q* the largest piece
-   left holds half the mass, below half of Q* it is a merge with at most a splash,
-   and past 1.8·Q* the body is pulverised. Stars, black holes, galaxy dust and
-   pieces that are already debris never break up this way. */
-const DISRUPT_FROM = 0.5;
-function disruptionOf(a, b, rv2) {
-  if (a.bh || b.bh || a.tint || b.tint || a.debris || b.debris) return null;
-  const big = a.m >= b.m ? a : b;
-  if (big.kind === 'star' || big.m >= 200) return null;
-  const M = a.m + b.m;
-  const Q = 0.5 * (a.m * b.m / M) * rv2 / M;
-  const ratio = Q / (1.9 * 0.6 * G * M / radiusFor(M, false));
-  if (ratio < DISRUPT_FROM) return null;
-  const left = ratio < 1.8 ? 1 - 0.5 * ratio : 0.1 * Math.pow(ratio / 1.8, -1.5);
-  return { ratio, Mlr: M * left };
-}
-
-/* Piece masses for `total`, drawn from the power law real fragments follow
-   (dN/dm ∝ m^-1.8: a few big chunks, many small), between lo and hi, at most
-   `cap` of them, scaled to add up exactly. */
-function pieceMasses(total, lo, hi, cap) {
-  const e = -0.8, a = Math.pow(lo, e), b = Math.pow(hi, e);
-  const out = [];
-  let sum = 0;
-  while (sum < total && out.length < cap) { const m = Math.pow(a + Math.random() * (b - a), 1 / e); out.push(m); sum += m; }
-  const k = total / sum;
-  return out.map(m => m * k).sort((p, q) => q - p);
-}
-
-/* A hit hard enough to break the bigger body: what is left of it stays where
-   the two met, and the rest is thrown out from the impact site. A glancing
-   blow sprays out of the crater; a harder one blows material out through the
-   far side as well, in a wider fan. Pieces leave at around the escape speed
-   (smaller ones a little faster), so some fall back and some fly off, and
-   the momentum of the whole is what it was. */
-function shatter(a, b, dis) {
-  const big = a.m >= b.m ? a : b, small = big === a ? b : a;
-  const slots = MAX_BODIES - bodies.length - spawnQueue.length - 10;
-  if (slots < 4) return false;
-  const M = a.m + b.m;
-  const cx = (a.x * a.m + b.x * b.m) / M, cy = (a.y * a.m + b.y * b.m) / M;
-  const vx = (a.vx * a.m + b.vx * b.m) / M, vy = (a.vy * a.m + b.vy * b.m) / M;
-  let nx = small.x - big.x, ny = small.y - big.y;
-  const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;            // out of the crater
-  let dx = small.vx - big.vx, dy = small.vy - big.vy;
-  const dl = Math.hypot(dx, dy) || 1; dx /= dl; dy /= dl;            // on through the body
-  const w = clamp((dis.ratio - DISRUPT_FROM) / 1.3, 0, 1);
-  let ax = nx * (1 - w) + dx * w, ay = ny * (1 - w) + dy * w;
-  const al = Math.hypot(ax, ay);
-  if (al < 1e-6) { ax = nx; ay = ny; } else { ax /= al; ay /= al; }
-  const spread = (55 + 125 * w) * Math.PI / 180;
-
-  big.x = cx; big.y = cy; big.vx = vx; big.vy = vy;
-  big.m = Math.max(dis.Mlr, 0.02);
-  big.comet = false;
-  big.mine = a.mine || b.mine;
-  refresh(big);
-  const thrown = M - big.m;
-  const hi = Math.max(0.02, dis.ratio < 1.8 ? Math.min(thrown * 0.35, big.m * 0.5) : thrown * 0.3);
-  const lo = Math.min(hi, Math.max(0.02, thrown / 60));
-  const masses = pieceMasses(thrown, lo, hi, Math.min(40, slots));
-  const vesc = Math.sqrt(2 * G * M / radiusFor(M, false));
-  const group = big.id, grace = simTime + 20;
-  big.group = group; big.grace = grace;
-  let px = 0, py = 0;
-  const pieces = [];
-  for (const m of masses) {
-    const t = (Math.random() * 2 - 1) * spread;
-    const ux = ax * Math.cos(t) - ay * Math.sin(t), uy = ax * Math.sin(t) + ay * Math.cos(t);
-    const sp = vesc * rand(0.5, 1.3) * Math.min(2.5, Math.pow(m / masses[0], -1 / 6));
-    const dist = big.r + radiusFor(m, false) * 0.35 + 1.5 + Math.random() * Math.max(2, big.r * 0.6);
-    const f = makeBody(cx + ux * dist, cy + uy * dist, vx + ux * sp, vy + uy * sp, m,
-      { debris: true, noTidal: true, hue: Math.random() < 0.7 ? big.hue : small.hue, mine: big.mine, group, grace });
-    px += m * ux * sp; py += m * uy * sp;
-    pieces.push(f);
-  }
-  // Share the recoil out over everything, so the total momentum is unchanged.
-  const sx = px / M, sy = py / M;
-  big.vx -= sx; big.vy -= sy;
-  for (const f of pieces) { f.vx -= sx; f.vy -= sy; }
-  spawnQueue.push(...pieces);
-  small.dead = true;
-  if (cam.follow === small) cam.follow = big;
-  if (selected === small) selected = big;
-  effects.push({ x: cx, y: cy, r0: big.r, t: 0, color: big.color, size: 1 });
-  if (M >= 1) flashMessage(dis.ratio >= 1 ? `${nameOf(big)} was shattered` : `${nameOf(big)} was broken open`);
-  return true;
-}
-
-function merge(a, b) {
-  const big = a.m >= b.m ? a : b, small = big === a ? b : a;
-  const m = a.m + b.m;
-  const rv2 = (a.vx - b.vx) ** 2 + (a.vy - b.vy) ** 2;
-  const energy = 0.5 * (a.m * b.m / m) * rv2;
-  playImpact(energy, m, small.m, toScreen(big.x, big.y).x, a.bh || b.bh, big.kind === 'star' && small.m >= 10);
-  if (challenge) challengeMerge(a, b);
-
-  const dis = disruptionOf(a, b, rv2);
-  if (dis && shatter(a, b, dis)) { merges++; return; }
-
-  // Not enough to break it: a merge, with a splash off the smaller body if it was quick.
-  const vEsc2 = 2 * G * m / (big.r + small.r);
-  const splash = !a.bh && !b.bh && big.kind !== 'star' && !a.debris && !b.debris && !a.tint && !b.tint &&
-    small.m >= 0.3 && rv2 > 1.5 * vEsc2 && bodies.length + spawnQueue.length < MAX_BODIES - 20;
-  const nx0 = small.x - big.x, ny0 = small.y - big.y;
-  const nlen = Math.hypot(nx0, ny0) || 1;
-
-  big.x = (a.x * a.m + b.x * b.m) / m;
-  big.y = (a.y * a.m + b.y * b.m) / m;
-  big.vx = (a.vx * a.m + b.vx * b.m) / m;
-  big.vy = (a.vy * a.m + b.vy * b.m) / m;
-  big.m = m;
-  big.bh = a.bh || b.bh;
-  big.comet = big.comet && small.comet;
-  big.mine = a.mine || b.mine;
-  if (big.tint && !small.tint) big.tint = null;
-  refresh(big);
-  small.dead = true;
-  if (cam.follow === small) cam.follow = big;
-  if (selected === small) selected = big;
-  merges++;
-  if (small.m >= 0.5 && (!reduceMotion || small.m > 5)) effects.push({ x: big.x, y: big.y, r0: big.r, t: 0, color: big.color, size: Math.min(1, small.m / big.m) });
-
-  if (splash) {
-    const lost = small.m * Math.min(0.6, 0.15 * (rv2 / vEsc2 - 1));
-    const N = clamp(Math.ceil(lost / 0.25), 3, 10);
-    const fm = lost / N;
-    const ux = nx0 / nlen, uy = ny0 / nlen;
-    let px = 0, py = 0;
-    const frags = [];
-    big.m -= lost; refresh(big);
-    const vesc = Math.sqrt(2 * G * big.m / big.r);
-    for (let k = 0; k < N; k++) {
-      const ang = (k / (N - 1) - 0.5) * 2.2 + gauss() * 0.15;
-      const dx = ux * Math.cos(ang) - uy * Math.sin(ang), dy = ux * Math.sin(ang) + uy * Math.cos(ang);
-      const sp = vesc * rand(0.55, 1.15);
-      const dist = big.r + 2.5 + rand(0, 2);
-      const f = makeBody(big.x + dx * dist, big.y + dy * dist, big.vx + dx * sp, big.vy + dy * sp, fm,
-        { debris: true, noTidal: true, hue: small.hue, mine: small.mine });
-      px += fm * dx * sp; py += fm * dy * sp;
-      frags.push(f);
-    }
-    // Recoil keeps total momentum the same.
-    big.vx -= px / big.m; big.vy -= py / big.m;
-    spawnQueue.push(...frags);
-  }
-}
-
-/* Pieces of the same break-up do not merge again straight away: they were
-   made touching, and would otherwise clump back together on the next step. */
-function kin(a, b) {
-  return a.group !== 0 && a.group === b.group && simTime < a.grace && simTime < b.grace;
-}
-
-function resolveCollisions() {
-  if (!collisionPairs.length) return false;
-  for (let i = 0; i < collisionPairs.length; i += 2) {
-    const a = collisionPairs[i], b = collisionPairs[i + 1];
-    if (a.dead || b.dead || kin(a, b)) continue;
-    merge(a, b);
-  }
-  bodies = bodies.filter(b => !b.dead);
-  if (spawnQueue.length) { bodies.push(...spawnQueue); spawnQueue = []; }
-  return true;
-}
-
-/* Tides. A body that strays inside a bigger body's Roche limit is stretched
-   along the line to it and comes apart from both ends: material leaves from
-   the face toward the host and the face away from it, and because the inner
-   pieces orbit faster than the outer ones they draw out into a pair of tidal
-   tails, one ahead along the orbit and one behind. The deeper it goes, the
-   faster it sheds (with (roche/d)³ − 1, the strength of the tide over the
-   body's own pull). Deep enough, or with most of it gone, what is left breaks
-   up as a whole: a stretched clump turning with its orbit, which shears out
-   into an arc rather than a line. */
-const TIDE_RATE = 0.02;
-function tidalCheck(dt) {
-  if (!dt || bodies.length > MAX_BODIES - 30) return;
-  const hosts = bodies.filter(b => b.m >= 10);
-  if (!hosts.length) return;
-  let changed = false;
-  for (const s of bodies) {
-    if (s.dead || s.debris || s.tint || s.bh || s.noTidal || s.m >= 200) continue;
-    if (s.m < 0.5 && !s.tideM0) continue;
-    let host = null, depth = 0;
-    for (const h of hosts) {
-      if (h === s || h.dead || h.m < 12 * s.m) continue;
-      const d = Math.hypot(s.x - h.x, s.y - h.y);
-      const roche = (h.bh ? h.r * 3.2 : h.r * 2.0) + s.r;
-      if (d < roche && d > (h.cr + s.cr) * 0.85 && roche / d > depth) { depth = roche / d; host = h; }
-    }
-    if (!host) continue;
-    if (!s.tideM0) {
-      s.tideM0 = s.m;
-      flashMessage(`${nameOf(s)} is being pulled apart by ${nameOf(host)}`);
-    }
-    const piece = Math.max(0.03, s.tideM0 * 0.035);
-    if (depth > 1.6 || s.m - piece < 0.25 * s.tideM0 || bodies.length + spawnQueue.length > MAX_BODIES - 40) {
-      breakUp(s, host);
-      changed = true;
-      continue;
-    }
-    s.tideAcc = (s.tideAcc || 0) + s.m * TIDE_RATE * (depth ** 3 - 1) * dt;
-    let n = 0;
-    while (s.tideAcc >= piece && n < 4 && s.m - piece >= 0.25 * s.tideM0) {
-      s.tideSide = -(s.tideSide || 1);
-      shedPiece(s, host, piece, s.tideSide);
-      s.tideAcc -= piece; n++;
-      changed = true;
-    }
-  }
-  if (changed) { bodies = bodies.filter(b => !b.dead); bodies.push(...spawnQueue); spawnQueue = []; computeAcc(); }
-}
-
-/* One piece off the face toward the host (side −1) or away from it (+1),
-   nudged off the surface; the body takes the recoil. */
-function shedPiece(s, h, m, side) {
-  let rx = s.x - h.x, ry = s.y - h.y;
-  const d = Math.hypot(rx, ry) || 1;
-  rx /= d; ry /= d;
-  const ux = rx * side, uy = ry * side;
-  s.m -= m;
-  refresh(s);
-  const kick = Math.sqrt(2 * G * s.m / s.r) * 0.6;
-  const off = s.r + radiusFor(m, false) * 0.35 + 0.8;
-  s.group = s.id; s.grace = simTime + 40;
-  const f = makeBody(s.x + ux * off, s.y + uy * off, s.vx + ux * kick, s.vy + uy * kick, m,
-    { debris: true, noTidal: true, hue: s.hue, mine: s.mine, comet: s.comet, group: s.id, grace: simTime + 40 });
-  s.vx -= ux * kick * m / s.m; s.vy -= uy * kick * m / s.m;
-  spawnQueue.push(f);
-}
-
-/* What is left goes at once: uneven pieces in a clump stretched three to one
-   along the line to the host, each moving with the body plus the turn of its
-   orbit, so the inner ones run ahead, the outer ones fall behind, and the
-   clump spreads into an arc. */
-function breakUp(s, h) {
-  let rx = s.x - h.x, ry = s.y - h.y;
-  const d = Math.hypot(rx, ry) || 1;
-  rx /= d; ry /= d;
-  const tx = -ry, ty = rx;
-  const omega = (rx * (s.vy - h.vy) - ry * (s.vx - h.vx)) / d;   // the orbit's turn rate
-  const room = Math.max(4, MAX_BODIES - bodies.length - spawnQueue.length - 10);
-  const N = Math.min(room, clamp(Math.round(5 + s.m * 2), 6, 18));
-  const masses = pieceMasses(s.m, Math.max(0.02, s.m / 60), Math.max(0.03, s.m * 0.3), N);
-  const A = 1.6 * s.r + 1, B = 0.55 * s.r + 0.6;
-  const group = s.id, grace = simTime + 30;
-  let biggest = null;
-  masses.forEach((m, i) => {
-    const rr = Math.sqrt((i + 0.5) / masses.length), th = i * 2.39996;
-    const oa = Math.cos(th) * rr * A, ob = Math.sin(th) * rr * B;   // along the line to the host, and across it
-    const ox = rx * oa + tx * ob, oy = ry * oa + ty * ob;
-    const f = makeBody(s.x + ox, s.y + oy, s.vx - omega * oy, s.vy + omega * ox, m,
-      { debris: true, noTidal: true, hue: s.hue, mine: s.mine, comet: s.comet, group, grace });
-    spawnQueue.push(f);
-    if (!biggest) biggest = f;
-  });
-  if (cam.follow === s) cam.follow = biggest;
-  if (selected === s) selected = biggest;
-  s.dead = true;
-  effects.push({ x: s.x, y: s.y, r0: s.r, t: 0, color: s.color, size: 0.6 });
-  playImpact(s.m * omega * omega * d * d * 0.2, s.m, s.m, toScreen(s.x, s.y).x, false, false);
-  if (challenge) challengeShred(s);
-  flashMessage(`${nameOf(s)} was torn apart by ${nameOf(h)}'s tides`);
-}
-
-function step(dt) {
-  const half = dt / 2;
-  for (const b of bodies) { b.vx += b.ax * half; b.vy += b.ay * half; b.x += b.vx * dt; b.y += b.vy * dt; }
-  computeAcc();
-  for (const b of bodies) { b.vx += b.ax * half; b.vy += b.ay * half; }
-  if (resolveCollisions()) computeAcc();
-}
-
-function cull() {
-  // Bodies flung far beyond everything else are dropped to keep things fast.
-  if (bodies.length < 2) return;
-  let M = 0, cx = 0, cy = 0;
-  for (const b of bodies) { M += b.m; cx += b.x * b.m; cy += b.y * b.m; }
-  cx /= M; cy /= M;
-  const lim = 60000 * 60000;
-  const before = bodies.length;
-  bodies = bodies.filter(b => { const dx = b.x - cx, dy = b.y - cy; return dx * dx + dy * dy < lim || b === cam.follow; });
-  if (bodies.length !== before) { if (selected && !bodies.includes(selected)) selected = null; computeAcc(); }
-}
-
-function strongestPull(x, y, exclude) {
-  let best = null, bestA = 0;
-  for (const b of bodies) {
-    if (b === exclude) continue;
-    const dx = b.x - x, dy = b.y - y;
-    const a = b.m / (dx * dx + dy * dy + SOFT2);
-    if (a > bestA) { bestA = a; best = b; }
-  }
-  return best;
-}
-
-function circularVelocity(host, x, y) {
-  const dx = x - host.x, dy = y - host.y;
-  const d = Math.sqrt(dx * dx + dy * dy) || 1;
-  const v = Math.sqrt(G * host.m * d * d / Math.pow(d * d + SOFT2, 1.5));
-  return { vx: host.vx + (-dy / d) * v, vy: host.vy + (dx / d) * v };
-}
-
-/* Two-body orbit of b around its strongest attractor. */
-function orbitOf(b) {
-  const h = strongestPull(b.x, b.y, b);
-  if (!h) return null;
-  const mu = G * (h.m + b.m);
-  const rx = b.x - h.x, ry = b.y - h.y, vx = b.vx - h.vx, vy = b.vy - h.vy;
-  const r = Math.hypot(rx, ry) || 1, v2 = vx * vx + vy * vy;
-  const eps = v2 / 2 - mu / r;
-  const rv = rx * vx + ry * vy;
-  const ex = ((v2 - mu / r) * rx - rv * vx) / mu, ey = ((v2 - mu / r) * ry - rv * vy) / mu;
-  const e = Math.hypot(ex, ey);
-  if (eps >= 0) return { host: h, bound: false, e };
-  const a = -mu / (2 * eps);
-  return { host: h, bound: true, a, e, ex, ey, period: 2 * Math.PI * Math.sqrt(a * a * a / mu), peri: a * (1 - e), apo: a * (1 + e) };
-}
-function isBoundTo(b, h) {
-  const d = Math.hypot(b.x - h.x, b.y - h.y) || 1;
-  return 0.5 * ((b.vx - h.vx) ** 2 + (b.vy - h.vy) ** 2) - G * (h.m + b.m) / d < 0;
-}
 
 /* Predicted path for a body about to be launched (other bodies held still). */
 function predict(x, y, vx, vy, r, exclude) {
@@ -1077,6 +575,30 @@ function updateHeat() {
     b.heat = flux > 0.06 ? Math.min(1, (flux - 0.06) / 0.3) : flux < 0.004 ? -Math.min(1, (0.004 - flux) / 0.0032) : 0;
   }
 }
+/* The habitable zone: the band round each star where a planet's surface
+   reads Temperate, by the same heat rule as updateHeat and surfaceWord
+   (light from a star of mass m at distance d goes as m / (d² + 100);
+   Temperate is between about 0.0038 and 0.075 of that). Each star's band is
+   drawn on its own light alone, so near a second star it is only a guide. */
+const HAB_IN = 0.075, HAB_OUT = 0.00384;
+function drawHabitable() {
+  for (const s of bodies) {
+    if (s.kind !== 'star') continue;
+    const din = Math.sqrt(Math.max(0, s.m / HAB_IN - 100)), dout = Math.sqrt(Math.max(0, s.m / HAB_OUT - 100));
+    if (dout * cam.zoom < 4) continue;
+    const p = toScreen(s.x, s.y);
+    ctx.fillStyle = 'rgba(127,224,168,0.07)';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, dout * cam.zoom, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, din * cam.zoom, 0, Math.PI * 2, true);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(127,224,168,0.25)'; ctx.lineWidth = 1; ctx.setLineDash([2, 6]);
+    ctx.beginPath(); ctx.arc(p.x, p.y, din * cam.zoom, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(p.x, p.y, dout * cam.zoom, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
 function surfaceWord(b) {
   if (b.kind === 'star') return 'Burning';
   if (b.kind === 'bh') return 'Event horizon';
@@ -1231,6 +753,7 @@ function pushUndo() {
   if (undoStack.length > UNDO_LEN) undoStack.shift();
 }
 function undo() {
+  if (challenge && challenge.daily) { flashMessage('No undo in the daily puzzle. Retry starts it again.'); return; }
   if (!undoStack.length) { flashMessage('Nothing to undo'); return; }
   commitScrub();
   restore(undoStack.pop());
@@ -1321,6 +844,112 @@ const SCENES = {
     return { list, radius: 480 };
   },
   empty() { return { list: [], radius: 400 }; },
+
+  /* Three equal stars on one figure-of-eight, Chenciner & Montgomery's
+     solution (2000), scaled from its published unit-mass, unit-G numbers. It
+     is a balance, not a trap: it holds for many turns, then a nudge (a throw,
+     or simply rounding) tips it into chaos. */
+  figure8() {
+    const M = 300, L = 160, V = Math.sqrt(G * M / L);
+    const x1 = 0.97000436, y1 = -0.24308753, vx3 = -0.93240737, vy3 = -0.86473146;
+    const list = [
+      makeBody(x1 * L, y1 * L, -vx3 / 2 * V, -vy3 / 2 * V, M),
+      makeBody(-x1 * L, -y1 * L, -vx3 / 2 * V, -vy3 / 2 * V, M),
+      makeBody(0, 0, vx3 * V, vy3 * V, M),
+    ];
+    return { list, radius: 200 };
+  },
+
+  /* A gas giant with a ring of ice between two small shepherd moons, which
+     keep its edges sharp. The ring grains pass through one another, as the
+     galaxy's stars do. */
+  rings() {
+    const g = makeBody(0, 0, 0, 0, 60, { hue: 28 });
+    const list = [g];
+    const n = window.innerWidth < 640 ? 180 : 300;
+    for (let i = 0; i < n; i++) {
+      const r = 26 + Math.random() * 20, a = Math.random() * Math.PI * 2;
+      const v = Math.sqrt(G * g.m / r) * rand(0.995, 1.005);
+      list.push(makeBody(Math.cos(a) * r, Math.sin(a) * r, -Math.sin(a) * v, Math.cos(a) * v, rand(0.004, 0.01),
+        { tint: hsl(rand(195, 215), rand(15, 35), rand(72, 88)) }));
+    }
+    list.push(orbiting(g, 22, 0.4, 0.2, { hue: 220 }));
+    list.push(orbiting(g, 50.5, 2.6, 0.2, { hue: 30 }));
+    list.push(orbiting(g, 95, 4.4, 1, { hue: 200 }));
+    return { list, radius: 110 };
+  },
+
+  /* A young star in a disc of rubble on slightly untidy orbits. Where orbits
+     cross, pieces meet slowly and stick, and over a few years the disc gathers
+     itself into a handful of planets. */
+  disc() {
+    const sun = makeBody(0, 0, 0, 0, 1000);
+    const list = [sun];
+    const n = window.innerWidth < 640 ? 120 : 180;
+    for (let i = 0; i < n; i++) {
+      const r = 110 + Math.random() * 180, a = Math.random() * Math.PI * 2;
+      const v = Math.sqrt(G * sun.m / r) * rand(0.96, 1.04);
+      const tilt = gauss() * 0.04;   // a little in or out, so orbits cross
+      list.push(makeBody(Math.cos(a) * r, Math.sin(a) * r,
+        -Math.sin(a + tilt) * v, Math.cos(a + tilt) * v, rand(0.05, 0.3), { hue: rand(15, 45) }));
+    }
+    zeroMomentum(list);
+    return { list, radius: 320 };
+  },
+
+  /* A star, a giant, and swarms of asteroids at the giant's L4 and L5 points,
+     sixty degrees ahead and behind. They wander around those points but stay,
+     because the giant is well under 1/26 of the star's mass (Routh's
+     condition; here 1/100).
+     Real Trojans are far too thinly spread to meet, so these pass through one
+     another, as the galaxy's stars do. */
+  trojans() {
+    // Star and giant circle their shared centre exactly, and everything starts
+    // turning with them as one, so L4 and L5 are where they should be.
+    const M = 1000, m = 10, d = 300, w = Math.sqrt(G * (M + m) / (d * d * d));
+    const spin = (x, y, mass, opts) => makeBody(x, y, -w * y, w * x, mass, opts);
+    const sx = -d * m / (M + m), gx = d * M / (M + m);
+    const list = [spin(sx, 0, M), spin(gx, 0, m, { hue: 22 })];
+    for (const side of [1, -1]) {
+      for (let i = 0; i < 18; i++) {
+        const a = side * Math.PI / 3 + gauss() * 0.03, r = d + gauss() * 2.5;
+        list.push(spin(sx + Math.cos(a) * r, Math.sin(a) * r, 0.05, { tint: hsl(rand(25, 40), rand(20, 35), rand(55, 70)) }));
+      }
+    }
+    return { list, radius: 340 };
+  },
+
+  /* A new system each time: a star and three to seven planets (mostly rocky,
+     now and then a giant), each spaced at least four mutual Hill radii from
+     the next so their orbits stay out of each other's way, some giants with
+     moons, and sometimes a comet. The planets here are far heavier for their
+     star than real ones, so the spacing ratio is capped where the rule would
+     otherwise run off to nothing. */
+  random() {
+    const sun = makeBody(0, 0, 0, 0, rand(800, 2000));
+    const list = [sun];
+    let r = rand(70, 110), prevM = 0;
+    const count = 3 + Math.floor(Math.random() * 5);
+    for (let i = 0; i < count; i++) {
+      const m = Math.random() < 0.25 ? rand(10, 35) : Math.exp(rand(Math.log(0.5), Math.log(6)));
+      if (prevM) {
+        // a2 − a1 = 4 · ∛((m1 + m2) / 3M) · (a1 + a2) / 2, solved for a2.
+        const k = 2 * Math.cbrt((prevM + m) / (3 * sun.m));
+        r = r * Math.max(1.3, k < 0.6 ? (1 + k) / (1 - k) : 4) + rand(0, 20);
+      }
+      if (r > 1100) break;
+      const p = orbiting(sun, r, rand(0, Math.PI * 2), m, { hue: rand(0, 360) });
+      list.push(p);
+      if (m > 10 && Math.random() < 0.7) {
+        const hillR = r * Math.cbrt(m / (3 * sun.m));
+        list.push(orbiting(p, hillR * rand(0.2, 0.35), rand(0, 6.28), rand(0.05, 0.3)));
+      }
+      prevM = m;
+    }
+    if (Math.random() < 0.6) list.push(cometOrbit(sun, rand(40, 90), r * rand(0.9, 1.3), rand(0, 6.28)));
+    zeroMomentum(list);
+    return { list, radius: Math.min(1200, r * 1.1) };
+  },
 };
 
 function fitZoom(radius) {
@@ -1674,6 +1303,91 @@ function drawOrbitEllipse() {
   ctx.setLineDash([]);
 }
 
+/* While a body is thrown or re-aimed: the whole orbit it would follow around
+   whatever pulls on it hardest, as an ellipse, in green if it would be
+   stable, amber if it would cross another body's orbit around the same
+   host, red if it would hit the host or fly off, with its period. Not in
+   challenges, where judging the throw is the point. */
+function orbitVerdict(x, y, vx, vy, m, r, exclude) {
+  const h = strongestPull(x, y, exclude);
+  if (!h) return null;
+  const o = keplerAround(h, x, y, vx, vy, m);
+  if (!o.bound) return { o, kind: 'escape', text: `escapes ${nameOf(h)}` };
+  if (o.peri < (h.cr + r * 0.35) * 0.85 + 0.5) return { o, kind: 'crash', text: `hits ${nameOf(h)}` };
+  for (const b of bodies) {
+    if (b === exclude || b === h || b.tint || b.m < 0.5) continue;
+    const ob = orbitOf(b);
+    if (!ob || !ob.bound || ob.host !== h) continue;
+    if (o.peri < ob.apo && o.apo > ob.peri) return { o, kind: 'cross', text: `crosses ${nameOf(b)}'s orbit · ${(o.period / YEAR).toFixed(2)} yr` };
+  }
+  return { o, kind: 'ok', text: `stable · ${(o.period / YEAR).toFixed(2)} yr` };
+}
+const VERDICT_RGB = { ok: '127,224,168', cross: '255,196,92', crash: '255,120,90', escape: '255,120,90' };
+function drawOrbitPreview(x, y, vx, vy, m, r, exclude) {
+  if (challenge) return;
+  const v = orbitVerdict(x, y, vx, vy, m, r, exclude);
+  if (!v) return;
+  const rgb = VERDICT_RGB[v.kind], o = v.o, h = o.host;
+  const eu = o.e > 1e-9 ? [o.ex / o.e, o.ey / o.e] : [1, 0];
+  let lx, ly;
+  if (o.bound && o.a * cam.zoom < 8000) {
+    const bAx = o.a * Math.sqrt(Math.max(0, 1 - o.e * o.e));
+    const c = toScreen(h.x - o.ex * o.a, h.y - o.ey * o.a);
+    ctx.strokeStyle = `rgba(${rgb},0.55)`; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.ellipse(c.x, c.y, o.a * cam.zoom, bAx * cam.zoom, Math.atan2(eu[1], eu[0]), 0, Math.PI * 2); ctx.stroke();
+    const apo = toScreen(h.x - eu[0] * o.apo, h.y - eu[1] * o.apo);
+    lx = apo.x; ly = apo.y;
+  } else {
+    const p = toScreen(x, y); lx = p.x; ly = p.y + 28;
+  }
+  ctx.font = '600 11px ui-monospace, Consolas, monospace';
+  const tw = ctx.measureText(v.text).width;
+  ctx.fillStyle = `rgba(${rgb},0.95)`;
+  ctx.fillText(v.text, clamp(lx - tw / 2, 4, W - tw - 4), clamp(ly - 8, 14, H - 6));
+}
+
+/* Around a selected body that orbits something much bigger: its Hill sphere
+   (r = d·∛(m / 3M), how far out a moon of its own can stay before the bigger
+   body takes it) and its five Lagrange points, where a small body can keep
+   station with it. L1 and L2 sit a Hill radius either side along the line to
+   the host, L3 just beyond the far side of the orbit, and L4 and L5 sixty
+   degrees ahead and behind, where Jupiter's Trojan asteroids are. */
+function drawOverlays() {
+  if (!selected || challenge || selected.tint) return;
+  const b = selected, h = strongestPull(b.x, b.y, b);
+  if (!h || h.m < 3 * b.m) return;
+  const dx = b.x - h.x, dy = b.y - h.y, d = Math.hypot(dx, dy) || 1;
+  const ux = dx / d, uy = dy / d;
+  const rH = d * Math.cbrt(b.m / (3 * h.m));
+  const z = cam.zoom, p = toScreen(b.x, b.y);
+  ctx.font = '600 10px ui-monospace, Consolas, monospace';
+  if (rH * z > 6 && rH * z < 4000) {
+    ctx.strokeStyle = 'rgba(127,214,224,0.5)'; ctx.lineWidth = 1; ctx.setLineDash([3, 5]);
+    ctx.beginPath(); ctx.arc(p.x, p.y, rH * z, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    if (rH * z > 24) { ctx.fillStyle = 'rgba(127,214,224,0.8)'; ctx.fillText('moon zone', p.x + rH * z * 0.72, p.y - rH * z * 0.72); }
+  }
+  if (h.m < 10 * b.m || !isBoundTo(b, h)) return;
+  // Which way round it goes decides which of L4 and L5 leads.
+  const sense = dx * (b.vy - h.vy) - dy * (b.vx - h.vx) >= 0 ? 1 : -1;
+  const rot = (a) => { const c = Math.cos(a * sense), s = Math.sin(a * sense); return [h.x + (ux * c - uy * s) * d, h.y + (ux * s + uy * c) * d]; };
+  const mu = b.m / (h.m + b.m);
+  const pts = [
+    ['L1', h.x + ux * (d - rH), h.y + uy * (d - rH)],
+    ['L2', h.x + ux * (d + rH), h.y + uy * (d + rH)],
+    ['L3', h.x - ux * d * (1 + 5 * mu / 12), h.y - uy * d * (1 + 5 * mu / 12)],
+    ['L4', ...rot(Math.PI / 3)],
+    ['L5', ...rot(-Math.PI / 3)],
+  ];
+  for (const [name, x, y] of pts) {
+    const q = toScreen(x, y);
+    if (q.x < -20 || q.y < -20 || q.x > W + 20 || q.y > H + 20) continue;
+    ctx.strokeStyle = 'rgba(200,170,255,0.85)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.moveTo(q.x, q.y - 4); ctx.lineTo(q.x + 4, q.y); ctx.lineTo(q.x, q.y + 4); ctx.lineTo(q.x - 4, q.y); ctx.closePath(); ctx.stroke();
+    ctx.fillStyle = 'rgba(200,170,255,0.9)';
+    ctx.fillText(name, q.x + 6, q.y - 5);
+  }
+}
+
 function drawEffects(dt) {
   for (const e of effects) {
     e.t += dt;
@@ -1781,6 +1495,7 @@ function drawAim() {
   const b = gesture.body;
   if (!bodies.includes(b)) { gesture = null; return; }
   const A = aimParams();
+  drawOrbitPreview(b.x, b.y, A.vx, A.vy, b.m, b.r, b);
   drawPrediction(predict(b.x, b.y, A.vx, A.vy, b.r, b));
   const p = toScreen(b.x, b.y);
   const tip = drawThrow(p.x, p.y, A);
@@ -1792,6 +1507,7 @@ function drawLaunch() {
   const L = launchParams();
   const t = MASS_TYPES[massIdx];
   const r = radiusFor(t.m, t.bh);
+  drawOrbitPreview(L.x, L.y, L.vx, L.vy, t.m, r, null);
   drawPrediction(predict(L.x, L.y, L.vx, L.vy, r));
   const tip = drawThrow(gesture.sx, gesture.sy, L);
   const ghost = makeBody(L.x, L.y, 0, 0, t.m, { bh: t.bh, comet: t.comet, id: -1 });
@@ -1952,7 +1668,7 @@ canvas.addEventListener('pointerdown', e => {
   }
   closeControlsIfNarrow();
   const hit = hitTest(e.clientX, e.clientY);
-  if (hit) { gesture = { type: 'select', body: hit, sx: e.clientX, sy: e.clientY }; return; }
+  if (hit) { gesture = { type: 'select', body: hit, sx: e.clientX, sy: e.clientY, t0: performance.now() }; return; }
   gesture = { type: 'launch', sx: e.clientX, sy: e.clientY, cx: e.clientX, cy: e.clientY, moved: false };
 });
 canvas.addEventListener('pointermove', e => {
@@ -1971,9 +1687,13 @@ canvas.addEventListener('pointermove', e => {
     gesture.lx = e.clientX; gesture.ly = e.clientY;
   } else if (gesture.type === 'select') {
     if (Math.hypot(e.clientX - gesture.sx, e.clientY - gesture.sy) > 6) {
-      gesture = { type: 'aim', body: gesture.body, cx: e.clientX, cy: e.clientY };
-      selected = gesture.body;
+      // Held still first: drag out to place a new body in orbit around it.
+      // Dragged straight away: re-aim it, as before.
+      if (performance.now() - gesture.t0 >= HOLD_MS) gesture = { type: 'place', host: gesture.body, cx: e.clientX, cy: e.clientY };
+      else { gesture = { type: 'aim', body: gesture.body, cx: e.clientX, cy: e.clientY }; selected = gesture.body; }
     }
+  } else if (gesture.type === 'place') {
+    gesture.cx = e.clientX; gesture.cy = e.clientY;
   } else if (gesture.type === 'aim') {
     gesture.cx = e.clientX; gesture.cy = e.clientY; gesture.noSnap = e.altKey;
   } else if (gesture.type === 'launch') {
@@ -1996,7 +1716,13 @@ function endPointer(e, cancelled) {
   if (!cancelled && gesture.type === 'launch') {
     const t = MASS_TYPES[massIdx];
     const w = toWorld(gesture.sx, gesture.sy);
-    if (challengeAllowsLaunch(w)) {
+    if (challenge && challenge.daily && challengeAllowsLaunch(w)) {
+      // The daily puzzle: the throw is written down and made by daily.js.
+      const L = gesture.moved ? launchParams() : { x: w.x, y: w.y, ...frameVelocity() };
+      const act = { tick: challenge.st.ticks, kind: 'launch', x: L.x, y: L.y, vx: L.vx, vy: L.vy };
+      if (dailyApply(challenge.def, challenge.st, act)) { challenge.actions.push(act); syncDailyCounters(); }
+      else flashMessage('That throw isn\'t allowed here.');
+    } else if (challengeAllowsLaunch(w)) {
       pushUndo();
       let b;
       if (gesture.moved) {
@@ -2017,16 +1743,77 @@ function endPointer(e, cancelled) {
     dismissHint();
   } else if (!cancelled && gesture.type === 'aim') {
     const b = gesture.body;
-    if (bodies.includes(b) && challengeAllowsEdit(b)) {
-      pushUndo();
-      const A = aimParams(); b.vx = A.vx; b.vy = A.vy;
-      if (challenge) challenge.counters.edits++;
+    if (bodies.includes(b)) {
+      const A = aimParams();
+      changeCourse(b, () => { b.vx = A.vx; b.vy = A.vy; });
     }
     dismissHint();
+  } else if (!cancelled && gesture.type === 'place') {
+    placeInOrbit();
   } else if (!cancelled && gesture.type === 'select') {
     selected = selected === gesture.body ? null : gesture.body;
   }
   gesture = null;
+}
+
+/* Press and hold a body, then drag out: the new body goes where you let go,
+   in a circular orbit around the one you held, the same way round as what
+   already orbits it (anticlockwise if nothing does). */
+const HOLD_MS = 320;
+function placeParams() {
+  const h = gesture.host;
+  const w = toWorld(gesture.cx, gesture.cy);
+  const t = MASS_TYPES[massIdx];
+  const d = Math.hypot(w.x - h.x, w.y - h.y);
+  const r = radiusFor(t.m, t.bh);
+  let sense = 0;
+  for (const b of bodies) {
+    if (b === h || b.tint || b.m < 0.05) continue;
+    if (strongestPull(b.x, b.y, b) !== h || !isBoundTo(b, h)) continue;
+    sense += Math.sign((b.x - h.x) * (b.vy - h.vy) - (b.y - h.y) * (b.vx - h.vx)) * b.m;
+  }
+  const v = circularVelocity(h, w.x, w.y);
+  const flip = sense < 0;
+  return {
+    h, w, t, d, r, ok: d > (h.cr + r * 0.35) * 0.85 + 2,
+    vx: flip ? 2 * h.vx - v.vx : v.vx, vy: flip ? 2 * h.vy - v.vy : v.vy,
+    period: 2 * Math.PI * Math.sqrt(d * d * d / (G * (h.m + t.m))),
+  };
+}
+function placeInOrbit() {
+  if (!bodies.includes(gesture.host)) return;
+  if (challenge) { flashMessage('Placing orbits isn\'t allowed in challenges. Throw it instead.'); return; }
+  const P = placeParams();
+  if (!P.ok) { flashMessage('Too close: let go further out.'); return; }
+  pushUndo();
+  const b = makeBody(P.w.x, P.w.y, P.vx, P.vy, P.t.m, { bh: P.t.bh, comet: P.t.comet, mine: true });
+  b.born = simTime;
+  addBody(b);
+  dismissHint();
+}
+function drawPlace() {
+  if (!gesture) return;
+  if (gesture.type === 'select') {
+    // Held long enough: show that dragging out now places a body.
+    const held = performance.now() - gesture.t0;
+    if (held < HOLD_MS || challenge) return;
+    const b = gesture.body, p = toScreen(b.x, b.y), r = Math.max(b.r * cam.zoom, 3) + 10;
+    ctx.strokeStyle = 'rgba(127,224,168,0.9)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(p.x, p.y, r + 3 * Math.sin(held / 120), 0, Math.PI * 2); ctx.stroke();
+    ctx.font = '600 11px ui-monospace, Consolas, monospace'; ctx.fillStyle = 'rgba(127,224,168,0.95)';
+    ctx.fillText('drag out to place in orbit', p.x + r + 6, p.y - r);
+    return;
+  }
+  if (gesture.type !== 'place' || !bodies.includes(gesture.host)) return;
+  const P = placeParams(), c = toScreen(P.h.x, P.h.y);
+  const rgb = P.ok ? '127,224,168' : '255,120,90';
+  ctx.strokeStyle = `rgba(${rgb},0.6)`; ctx.lineWidth = 1.3; ctx.setLineDash([5, 5]);
+  ctx.beginPath(); ctx.arc(c.x, c.y, P.d * cam.zoom, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+  const ghost = makeBody(P.w.x, P.w.y, 0, 0, P.t.m, { bh: P.t.bh, comet: P.t.comet, id: -1 });
+  ctx.globalAlpha = 0.75; drawBody(ghost); ctx.globalAlpha = 1;
+  ctx.font = '600 11px ui-monospace, Consolas, monospace'; ctx.fillStyle = `rgba(${rgb},0.95)`;
+  const text = P.ok ? `orbit · ${(P.period / YEAR).toFixed(2)} yr` : 'too close';
+  ctx.fillText(text, clamp(gesture.cx + 14, 4, W - 120), clamp(gesture.cy - 12, 14, H - 6));
 }
 canvas.addEventListener('pointerup', e => endPointer(e, false));
 canvas.addEventListener('pointercancel', e => endPointer(e, true));
@@ -2164,6 +1951,7 @@ let doneSet = new Set();
 try { doneSet = new Set(JSON.parse(localStorage.getItem('pu-done') || '[]')); } catch (e) {}
 
 function startChallenge(idx) {
+  if (idx === 'daily') { startDaily(dailyInfo && !dailyInfo.offline ? dailyInfo.day : dailyDayKey()); return; }
   closePanels();
   const def = CHALLENGES[idx];
   const prevMass = challenge ? challenge.prevMass : massIdx;
@@ -2215,7 +2003,93 @@ function challengeAllowsEdit() {
   if (challenge.counters.edits >= challenge.def.edits) { flashMessage(challenge.def.edits ? 'No course changes left.' : 'Course changes aren\'t allowed in this challenge.'); return false; }
   return true;
 }
+/* ================= The daily puzzle =================
+   The puzzle and its rules live in daily.js, which the server runs too. Here
+   is only what the page adds: starting it, stepping it in daily.js's ticks,
+   showing how it stands, and sending the moves in when it is solved. On
+   thievery.co.uk the board is at /api/site/universe/daily; anywhere else the
+   puzzle can still be played, just not put on a board. */
+const DAILY_API = '/api/site/universe/daily';
+let dailyInfo = null;        // what the site said about today: the day, the board, whether signed in
+async function fetchDaily() {
+  try {
+    const r = await fetch(DAILY_API, { credentials: 'same-origin', headers: { accept: 'application/json' } });
+    if (!r.ok) throw new Error();
+    dailyInfo = await r.json();
+  } catch (e) { dailyInfo = { day: dailyDayKey(), board: [], signedIn: false, offline: true }; }
+  return dailyInfo;
+}
+function startDaily(day) {
+  closePanels();
+  const p = dailyPuzzle(day);
+  const prevMass = challenge ? challenge.prevMass : massIdx;
+  const st = dailyStart(p);
+  challenge = { daily: true, def: p, st, actions: [], acc: 0, prevMass, counters: { launches: 0, edits: 0 }, state: 'ready' };
+  currentScene = null; markScene('');
+  // dailyStart has already built the universe; setBodies keeps it and resets the view.
+  const list = bodies;
+  setBodies(list, p.kind === 'bullseye' ? 600 : 480);
+  if (p.mass !== undefined) massIdx = p.mass;
+  paused = true;
+  $('challengeBar').hidden = false;
+  $('chTitle').textContent = `Today's puzzle · ${p.title}`;
+  $('chGoal').textContent = p.goal;
+  $('chResult').hidden = true;
+  $('chNext').hidden = true;
+  $('chPlay').hidden = false;
+  $('chFlash').textContent = 'Paused. Look around, then press Start. No undo in the daily puzzle.';
+  syncControls();
+  updateChallengeMeta('');
+}
+function syncDailyCounters() {
+  challenge.counters.launches = challenge.st.launches;
+  challenge.counters.edits = challenge.st.edits;
+  updateChallengeMeta('');
+}
+/* Whole ticks only, as many as this frame's share of time asks for (or as
+   physics' time budget allows), each followed by the puzzle's own check. */
+function dailyFrame(fdt) {
+  const ch = challenge, p = ch.def;
+  ch.acc += SPEEDS[speedIdx] * fdt * 60;
+  const t0 = performance.now();
+  while (ch.acc >= DAILY_TICK && ch.state === 'running') {
+    dailyTick();
+    ch.st.ticks++;
+    ch.acc -= DAILY_TICK;
+    recordTrails(simTime);
+    const r = dailyCheck(p, ch.st);
+    if (r.progress) updateChallengeMeta(r.progress);
+    if (r.win) { finishChallenge(true, ''); break; }
+    if (r.lose) { finishChallenge(false, r.lose); break; }
+    if (performance.now() - t0 > STEP_BUDGET_MS) { ch.acc = Math.min(ch.acc, DAILY_TICK * 4); break; }
+  }
+}
+async function submitDaily() {
+  const ch = challenge;
+  const res = $('chResult');
+  if (!dailyInfo || dailyInfo.offline) { res.textContent += ' The board is on thievery.co.uk.'; return; }
+  if (!dailyInfo.signedIn) { res.textContent += ' Sign in on thievery.co.uk to go on the board.'; return; }
+  res.textContent += ' Checking it on our side…';
+  try {
+    const r = await fetch(DAILY_API, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ day: ch.def.day, actions: ch.actions }),
+    });
+    const body = await r.json().catch(() => ({}));
+    if (challenge !== ch) return;
+    if (!r.ok) { res.textContent = res.textContent.replace(' Checking it on our side…', '') + ' ' + (body.error || 'It could not be checked, so it is not on the board.'); return; }
+    dailyInfo = body;
+    const mine = (body.board || []).findIndex(row => row.you);
+    res.textContent = res.textContent.replace(' Checking it on our side…', '') +
+      (body.counted ? ` On today's board${mine >= 0 ? `, at number ${mine + 1}` : ''}.` : ' Your first solve today is the one on the board.');
+  } catch (e) {
+    if (challenge === ch) res.textContent = res.textContent.replace(' Checking it on our side…', '') + ' It could not be sent. Check your connection.';
+  }
+}
+
 function challengeMerge(a, b) {
+  if (challenge.daily) { dailyOnMerge(challenge.st, a, b); return; }
   if ((a.target && b.mine) || (b.target && a.mine)) challenge.hit = true;
   if (a.target || b.target) { const big = a.m >= b.m ? a : b; if (big.target || (a.target && b.target)) return; }
 }
@@ -2238,6 +2112,14 @@ function finishChallenge(win, why) {
   res.textContent = win ? `Complete! Done in ${(simTime / YEAR).toFixed(2)} years.` : `Not this time. ${why}`;
   $('chPlay').hidden = true;
   $('chFlash').textContent = '';
+  if (challenge.daily) {
+    if (win) {
+      const moves = challenge.st.launches + challenge.st.edits;
+      res.textContent = `Solved with ${moves} move${moves === 1 ? '' : 's'}, in ${(challenge.st.ticks * DAILY_TICK / YEAR).toFixed(2)} years.`;
+      submitDaily();
+    }
+    return;
+  }
   if (win) {
     doneSet.add(challenge.def.id);
     try { localStorage.setItem('pu-done', JSON.stringify([...doneSet])); } catch (e) {}
@@ -2362,7 +2244,47 @@ function closePanels() {
 $('scrim').addEventListener('click', closePanels);
 document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', closePanels));
 
+function renderDaily() {
+  const box = $('dailyBox');
+  const info = dailyInfo;
+  const day = info && !info.offline ? info.day : dailyDayKey();
+  const p = dailyPuzzle(day);
+  box.textContent = '';
+  const head = document.createElement('div'); head.className = 'daily-head';
+  const t = document.createElement('div');
+  const b = document.createElement('b'); b.textContent = `${p.title} · ${day}`;
+  const g = document.createElement('span'); g.textContent = p.goal;
+  t.append(b, g);
+  const go = document.createElement('button'); go.className = 'btn primary'; go.textContent = 'Play';
+  go.addEventListener('click', () => startChallenge('daily'));
+  head.append(t, go);
+  box.appendChild(head);
+  const note = document.createElement('p'); note.className = 'daily-note';
+  if (!info) note.textContent = 'Loading today\'s board…';
+  else if (info.offline) note.textContent = 'The board is on thievery.co.uk. You can still play here.';
+  else if (!info.signedIn) note.textContent = 'Sign in on thievery.co.uk to go on the board. Your first solve of the day counts.';
+  else note.textContent = info.played ? 'You\'re on today\'s board. Play again for fun; only your first solve counts.' : 'Your first solve of the day goes on the board.';
+  box.appendChild(note);
+  const rows = (info && info.board) || [];
+  if (rows.length) {
+    const ol = document.createElement('ol'); ol.className = 'daily-board';
+    rows.slice(0, 10).forEach(r => {
+      const li = document.createElement('li');
+      if (r.you) li.className = 'you';
+      const n = document.createElement('span'); n.textContent = r.name;
+      const s = document.createElement('span'); s.textContent = `${r.moves} move${r.moves === 1 ? '' : 's'} · ${(r.ticks * DAILY_TICK / YEAR).toFixed(2)} yr`;
+      li.append(n, s); ol.appendChild(li);
+    });
+    box.appendChild(ol);
+  } else if (info && !info.offline) {
+    const e = document.createElement('p'); e.className = 'daily-note'; e.textContent = 'Nobody has solved it yet today.';
+    box.appendChild(e);
+  }
+}
+
 function renderChallenges() {
+  renderDaily();
+  if (!dailyInfo || !dailyInfo.offline) fetchDaily().then(() => { if (openPanel === $('challengePanel')) renderDaily(); });
   const ul = $('challengeList');
   ul.textContent = '';
   CHALLENGES.forEach((c, i) => {
@@ -2405,6 +2327,7 @@ function syncControls() {
   $('miniSpeed').textContent = `${SPEEDS[speedIdx]}×`;
   $('trailsBtn').setAttribute('aria-pressed', String(showTrails));
   $('fieldBtn').setAttribute('aria-pressed', String(showField));
+  $('habBtn').setAttribute('aria-pressed', String(showHabitable));
   $('soundBtn').setAttribute('aria-pressed', String(audio.on));
   const locked = challenge && challenge.def.mass !== undefined;
   document.querySelectorAll('#masses .btn').forEach((b, i) => { b.setAttribute('aria-pressed', String(i === massIdx)); b.disabled = !!locked && i !== massIdx; });
@@ -2437,34 +2360,42 @@ $('undoBtn').addEventListener('click', undo);
 $('miniUndo').addEventListener('click', undo);
 $('trailsBtn').addEventListener('click', () => { showTrails = !showTrails; if (!showTrails) clearTrails(); syncControls(); });
 $('fieldBtn').addEventListener('click', () => { showField = !showField; syncControls(); });
+$('habBtn').addEventListener('click', () => { showHabitable = !showHabitable; syncControls(); });
 $('centerBtn').addEventListener('click', recenter);
 $('soundBtn').addEventListener('click', () => { setSound(!audio.on); syncControls(); });
-document.querySelectorAll('#momentumBtns [data-k]').forEach(btn => btn.addEventListener('click', () => {
-  if (!selected || !challengeAllowsEdit(selected)) return;
+/* Every change of a body's course goes through here: the challenge's limit,
+   an undo step, and, in the daily puzzle, the move written down and made by
+   daily.js itself, the same way the server will make it. `change` alters the
+   velocity and returns false if it could not. */
+function changeCourse(b, change) {
+  if (!b || !challengeAllowsEdit(b)) return false;
   pushUndo();
-  scaleVelocity(selected, Number(btn.dataset.k));
-  if (challenge) challenge.counters.edits++;
+  const ovx = b.vx, ovy = b.vy;
+  if (change() === false) { undoStack.pop(); return false; }
+  if (challenge && challenge.daily) {
+    const act = { tick: challenge.st.ticks, kind: 'set', id: b.id, vx: b.vx, vy: b.vy };
+    b.vx = ovx; b.vy = ovy;
+    if (!dailyApply(challenge.def, challenge.st, act)) { flashMessage('No course changes left.'); return false; }
+    challenge.actions.push(act);
+    syncDailyCounters();
+  } else if (challenge) challenge.counters.edits++;
   hudTick = 5;
+  return true;
+}
+document.querySelectorAll('#momentumBtns [data-k]').forEach(btn => btn.addEventListener('click', () => {
+  changeCourse(selected, () => scaleVelocity(selected, Number(btn.dataset.k)));
 }));
 $('circularizeBtn').addEventListener('click', () => {
-  if (!selected || !challengeAllowsEdit(selected)) return;
-  if (!strongestPull(selected.x, selected.y, selected)) { flashMessage('There is nothing for it to orbit.'); return; }
-  pushUndo();
-  circularize(selected);
-  if (challenge) challenge.counters.edits++;
-  hudTick = 5;
+  if (selected && !strongestPull(selected.x, selected.y, selected)) { flashMessage('There is nothing for it to orbit.'); return; }
+  changeCourse(selected, () => circularize(selected));
 });
 $('stretchBtn').addEventListener('click', () => {
-  if (!selected || !challengeAllowsEdit(selected)) return;
-  pushUndo();
-  const result = stretchOrbit(selected);
-  if (result !== 'ok') {
-    undoStack.pop();   // nothing changed, so nothing to undo
+  changeCourse(selected, () => {
+    const result = stretchOrbit(selected);
+    if (result === 'ok') return true;
     flashMessage(result === 'not-bound' ? 'It isn\'t in orbit. Circularize it first.' : 'That\'s as oval as it can go without escaping.');
-    return;
-  }
-  if (challenge) challenge.counters.edits++;
-  hudTick = 5;
+    return false;
+  });
 });
 $('infoClose').addEventListener('click', () => { selected = null; hudTick = 5; });
 $('infoMore').addEventListener('click', () => {
@@ -2484,10 +2415,151 @@ $('removeBtn').addEventListener('click', () => {
 $('libraryBtn').addEventListener('click', () => {
   renderSaves();
   $('codeOut').hidden = true; $('copyCode').hidden = true;
-  for (const id of ['saveMsg', 'codeMsg', 'loadMsg']) setMsg(id, '', false);
+  for (const id of ['saveMsg', 'codeMsg', 'loadMsg', 'publishMsg']) setMsg(id, '', false);
   showPanel('libraryPanel');
 });
 $('challengesBtn').addEventListener('click', () => { renderChallenges(); showPanel('challengePanel'); });
+
+/* ================= The public gallery =================
+   On thievery.co.uk (universe.js on the server): members publish a share code
+   and a name, anybody browses and loads, members like and report, and the
+   owner or the admin takes an entry down. Anywhere else the panel says where
+   the gallery is. Entries' names and authors are text, never markup. */
+const GALLERY_API = '/api/site/universe/gallery';
+let gallerySort = 'new', galleryItems = [], galleryTotal = 0, galleryMeta = { signedIn: false, admin: false };
+async function galleryCall(pathTail = '', opts = {}) {
+  const r = await fetch(GALLERY_API + pathTail, {
+    credentials: 'same-origin', ...opts,
+    headers: { accept: 'application/json', ...(opts.body ? { 'content-type': 'application/json' } : {}) },
+  });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(body.error || (r.status === 401 ? 'Sign in on thievery.co.uk first.' : 'The gallery isn\'t reachable right now.')), { status: r.status });
+  return body;
+}
+async function loadGallery(more = false) {
+  try {
+    const page = await galleryCall(`?sort=${gallerySort}&offset=${more ? galleryItems.length : 0}`);
+    galleryItems = more ? galleryItems.concat(page.items) : page.items;
+    galleryTotal = page.total;
+    galleryMeta = { signedIn: page.signedIn, admin: page.admin };
+    setMsg('galleryMsg', galleryItems.length ? '' : 'Nothing has been published yet. Publish yours from Save & share.', false);
+  } catch (e) {
+    galleryItems = []; galleryTotal = 0;
+    setMsg('galleryMsg', e.status ? e.message : 'The gallery is on thievery.co.uk.', !!e.status);
+  }
+  renderGallery();
+}
+function renderGallery() {
+  const ul = $('galleryList');
+  ul.textContent = '';
+  $('galNew').setAttribute('aria-pressed', String(gallerySort === 'new'));
+  $('galTop').setAttribute('aria-pressed', String(gallerySort === 'top'));
+  for (const it of galleryItems) {
+    const li = document.createElement('li');
+    const name = document.createElement('span'); name.className = 'name';
+    const b = document.createElement('b'); b.textContent = it.name;
+    const meta = document.createElement('span');
+    meta.textContent = `by ${it.author} · ${it.bodies} bodies · ${new Date(it.at).toLocaleDateString([], { dateStyle: 'medium' })}${it.reports ? ` · reported ${it.reports}×` : ''}`;
+    name.append(b, meta);
+    li.appendChild(name);
+    const btn = (label, fn, cls = 'btn outline') => { const x = document.createElement('button'); x.className = cls; x.textContent = label; x.addEventListener('click', () => fn(x)); li.appendChild(x); return x; };
+    btn('Load', async () => {
+      try { const e = await galleryCall('/' + encodeURIComponent(it.id)); applyUniverse(await unpackCode(e.code)); closePanels(); flashMessage(`Loaded “${e.name}”`); }
+      catch (err) { setMsg('galleryMsg', err.message, true); }
+    }, 'btn primary');
+    const likeBtn = btn(`${it.liked ? '♥' : '♡'} ${it.likes}`, async (x) => {
+      if (!galleryMeta.signedIn) { setMsg('galleryMsg', 'Sign in on thievery.co.uk to like a universe.', true); return; }
+      try { const r = await galleryCall(`/${encodeURIComponent(it.id)}/like`, { method: 'POST', body: '{}' }); it.likes = r.likes; it.liked = r.liked; x.textContent = `${it.liked ? '♥' : '♡'} ${it.likes}`; x.setAttribute('aria-pressed', String(it.liked)); }
+      catch (err) { setMsg('galleryMsg', err.message, true); }
+    });
+    likeBtn.setAttribute('aria-label', `Like (${it.likes})`);
+    likeBtn.setAttribute('aria-pressed', String(it.liked));
+    if (it.mine || galleryMeta.admin) {
+      btn('Remove', async (x) => {
+        if (!x.dataset.armed) { x.dataset.armed = '1'; x.textContent = 'Really remove?'; setTimeout(() => { if (x.isConnected) { delete x.dataset.armed; x.textContent = 'Remove'; } }, 3000); return; }
+        try { await galleryCall('/' + encodeURIComponent(it.id), { method: 'DELETE' }); galleryItems = galleryItems.filter(g => g !== it); renderGallery(); setMsg('galleryMsg', 'Removed from the gallery.', false); }
+        catch (err) { setMsg('galleryMsg', err.message, true); }
+      });
+    }
+    if (galleryMeta.admin && it.reports) {
+      btn('Keep', async () => {
+        try { await galleryCall(`/${encodeURIComponent(it.id)}/keep`, { method: 'POST', body: '{}' }); it.reports = 0; renderGallery(); }
+        catch (err) { setMsg('galleryMsg', err.message, true); }
+      });
+    }
+    if (!it.mine && galleryMeta.signedIn) {
+      btn('Report', async (x) => {
+        try { await galleryCall(`/${encodeURIComponent(it.id)}/report`, { method: 'POST', body: '{}' }); x.textContent = 'Reported'; x.disabled = true; }
+        catch (err) { setMsg('galleryMsg', err.message, true); }
+      });
+    }
+    ul.appendChild(li);
+  }
+  $('galMore').hidden = galleryItems.length >= galleryTotal;
+}
+$('galleryBtn').addEventListener('click', () => { showPanel('galleryPanel'); loadGallery(); });
+$('galNew').addEventListener('click', () => { gallerySort = 'new'; loadGallery(); });
+$('galTop').addEventListener('click', () => { gallerySort = 'top'; loadGallery(); });
+$('galMore').addEventListener('click', () => loadGallery(true));
+$('publishForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = $('publishName').value.trim();
+  if (!name) { setMsg('publishMsg', 'Give it a name first.', true); return; }
+  if (!bodies.length) { setMsg('publishMsg', 'There is nothing in this universe to publish.', true); return; }
+  setMsg('publishMsg', 'Publishing…', false);
+  try {
+    const code = await packCode(universeData());
+    await galleryCall('', { method: 'POST', body: JSON.stringify({ name, code }) });
+    $('publishName').value = '';
+    setMsg('publishMsg', `Published “${name}”. Find it under Gallery.`, false);
+  } catch (err) {
+    setMsg('publishMsg', err.status ? err.message : 'Publishing needs thievery.co.uk.', true);
+  }
+});
+
+/* Clips. The canvas is recorded as it is drawn, 30 frames a second, until
+   Stop or a minute is up, then saved as a file. Only the sky is in it, not
+   the buttons. Nothing is recorded, and nothing costs anything, unless
+   Record has been pressed. */
+const CLIP_MAX_MS = 60000;
+let recorder = null, recStart = 0;
+function toggleRecording() {
+  if (recorder) { recorder.stop(); return; }
+  const type = window.MediaRecorder && ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4']
+    .find(t => MediaRecorder.isTypeSupported(t));
+  if (!canvas.captureStream || !type) { flashMessage('This browser can\'t record video. Try Chrome, Edge or Firefox.'); return; }
+  const stream = canvas.captureStream(30);
+  const chunks = [];
+  try { recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 6e6 }); }
+  catch (e) { flashMessage('Recording couldn\'t start.'); return; }
+  recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+  recorder.onstop = () => {
+    stream.getTracks().forEach(t => t.stop());
+    recorder = null; syncRecord();
+    if (!chunks.length) { flashMessage('Nothing was recorded.'); return; }
+    const blob = new Blob(chunks, { type });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const d = new Date(), pad = (n) => String(n).padStart(2, '0');
+    a.href = url;
+    a.download = `pocket-universe-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.${type.includes('mp4') ? 'mp4' : 'webm'}`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    flashMessage('Clip saved to your downloads');
+  };
+  recorder.start(1000);
+  recStart = performance.now();
+  syncRecord();
+}
+function syncRecord() {
+  const b = $('recordBtn');
+  if (!recorder) { b.textContent = 'Record'; b.setAttribute('aria-pressed', 'false'); return; }
+  const s = Math.floor((performance.now() - recStart) / 1000);
+  b.textContent = `Stop ● ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  b.setAttribute('aria-pressed', 'true');
+  if (performance.now() - recStart > CLIP_MAX_MS) recorder.stop();
+}
+$('recordBtn').addEventListener('click', toggleRecording);
 $('saveForm').addEventListener('submit', async e => {
   e.preventDefault();
   const name = $('saveName').value.trim() || `Universe ${new Date().toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}`;
@@ -2518,13 +2590,14 @@ $('loadCode').addEventListener('click', async () => {
   catch (e) { setMsg('loadMsg', e.message, true); }
 });
 $('chPlay').addEventListener('click', () => { if (challenge && challenge.state === 'ready') startRunning(); });
-$('chRetry').addEventListener('click', () => { if (challenge) startChallenge(challenge.idx); });
+$('chRetry').addEventListener('click', () => { if (challenge) startChallenge(challenge.daily ? 'daily' : challenge.idx); });
 $('chNext').addEventListener('click', () => { if (challenge) startChallenge(challenge.idx + 1); });
 $('chExit').addEventListener('click', () => endChallenge(false));
 
 /* Rewind slider */
 const rewindEl = $('rewind');
 rewindEl.addEventListener('input', () => {
+  if (challenge && challenge.daily) { updateRewindLabel(); flashMessage('No rewinding in the daily puzzle.'); return; }
   const v = Number(rewindEl.value);
   if (scrubIdx === null) {
     if (v >= history.length) return;
@@ -2572,9 +2645,11 @@ window.addEventListener('keydown', e => {
   else if (e.key >= '1' && e.key <= '6') { if (!(challenge && challenge.def.mass !== undefined)) massIdx = Number(e.key) - 1; }
   else if (e.key === 't' || e.key === 'T') { showTrails = !showTrails; if (!showTrails) clearTrails(); }
   else if (e.key === 'g' || e.key === 'G') showField = !showField;
+  else if (e.key === 'h' || e.key === 'H') showHabitable = !showHabitable;
   else if (e.key === 'c' || e.key === 'C') recenter();
   else if (e.key === 'm' || e.key === 'M') setSound(!audio.on);
   else if (e.key === 'u' || e.key === 'U') undo();
+  else if (e.key === 'r' || e.key === 'R') toggleRecording();
   else if (e.key === 'f' || e.key === 'F') { if (selected) cam.follow = cam.follow === selected ? null : selected; }
   else if (e.key === 'Escape') { selected = null; cam.follow = null; }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && selected) { $('removeBtn').click(); }
@@ -2584,6 +2659,7 @@ window.addEventListener('keydown', e => {
 
 /* ================= HUD ================= */
 function updateHud() {
+  if (recorder && hudTick % 6 === 5) syncRecord();
   if (++hudTick % 6) return;
   $('stBodies').textContent = bodies.length;
   $('stTime').textContent = `${(simTime / YEAR).toFixed(2)} yr`;
@@ -2628,6 +2704,152 @@ function updateHud() {
   }
 }
 
+/* ================= Physics thread ================= */
+/* The physics runs in worker.js when it can, on a thread of its own, so it
+   steps the next frame while this one is drawn. The worker keeps the
+   universe; the page keeps a copy (the same body objects frame to frame, so
+   the camera, the selection and an aim in progress stay attached) and draws
+   that. Everything the player does edits the copy, as it always has; the copy
+   is checked every frame, and if anything in it no longer matches what the
+   worker last sent, the worker is given the whole copy and carries on from
+   there. Whatever it had in hand from before is thrown away (each load starts
+   a new epoch, and an older answer is ignored).
+
+   Without a worker (opened as a file, or an old browser), or with
+   ?physics=main in the address, physics runs here on the page as before. */
+let physicsWorker = (() => {
+  if (!window.Worker || !location.protocol.startsWith('http')) return null;
+  if (new URLSearchParams(location.search).get('physics') === 'main') return null;
+  try { return new Worker('worker.js'); } catch (e) { return null; }
+})();
+let wEpoch = 0, wInFlight = 0, wResult = null, wWant = 0, wApplied = null, wAppliedLen = -1;
+const flagsOf = (b) => (b.bh ? 1 : 0) | (b.comet ? 2 : 0) | (b.debris ? 4 : 0) | (b.noTidal ? 8 : 0) | (b.mine ? 16 : 0) | (b.target ? 32 : 0);
+if (physicsWorker) {
+  physicsWorker.onmessage = (e) => {
+    wInFlight = Math.max(0, wInFlight - 1);
+    if (e.data.epoch === wEpoch) wResult = e.data;
+  };
+  physicsWorker.onerror = () => { stopWorker(); };
+}
+function stopWorker() {
+  // Something went wrong in the worker: carry on with physics on the page,
+  // from the copy the page already has.
+  if (!physicsWorker) return;
+  try { physicsWorker.terminate(); } catch (e) {}
+  physicsWorker = null;
+  wResult = null; wInFlight = 0;
+  computeAcc();
+}
+const stamp = (b) => { b._s0 = b.x; b._s1 = b.y; b._s2 = b.vx; b._s3 = b.vy; b._s4 = b.m; b._s5 = flagsOf(b); };
+function copyEdited() {
+  if (bodies !== wApplied || bodies.length !== wAppliedLen) return true;
+  for (const b of bodies) {
+    if (b._s0 !== b.x || b._s1 !== b.y || b._s2 !== b.vx || b._s3 !== b.vy || b._s4 !== b.m || b._s5 !== flagsOf(b)) return true;
+  }
+  return false;
+}
+function sendLoad() {
+  wEpoch++;
+  wResult = null;
+  const s = snapshot();
+  physicsWorker.postMessage({ type: 'load', rows: s.a, simTime, nextId, merges });
+  for (const b of bodies) stamp(b);
+  wApplied = bodies; wAppliedLen = bodies.length;
+}
+function applyWorkerResult(r) {
+  // First what happened on the way, against the bodies as they were.
+  const before = new Map(bodies.map(b => [b.id, b]));
+  const replaced = [];
+  for (const ev of r.events) {
+    switch (ev[0]) {
+      case 'impact': playImpact(ev[1], ev[2], ev[3], toScreen(ev[4], ev[5]).x, ev[6], ev[7]); break;
+      case 'effect': effects.push({ x: ev[1], y: ev[2], r0: ev[3], t: 0, color: ev[4], size: ev[5] }); break;
+      case 'flash': flashMessage(ev[1]); break;
+      case 'merging': if (challenge && before.get(ev[1]) && before.get(ev[2])) challengeMerge(before.get(ev[1]), before.get(ev[2])); break;
+      case 'shredded': if (challenge && before.get(ev[1])) challengeShred(before.get(ev[1])); break;
+      case 'replaced': replaced.push([ev[1], ev[2]]); break;
+    }
+  }
+  // Then the new state, keeping each body's own object (and trail) where it carries on.
+  const a = r.rows, next = [];
+  for (let o = 0; o < a.length; o += COLS) {
+    let b = before.get(a[o]);
+    if (!b) { b = bodyFromRow(a, o); b.born = r.simTime; }
+    else {
+      b.x = a[o + 2]; b.y = a[o + 3]; b.vx = a[o + 4]; b.vy = a[o + 5];
+      const f = a[o + 8];
+      if (b.m !== a[o + 1] || flagsOf(b) !== f) {
+        b.m = a[o + 1];
+        b.bh = !!(f & 1); b.comet = !!(f & 2); b.debris = !!(f & 4); b.noTidal = !!(f & 8); b.mine = !!(f & 16); b.target = !!(f & 32);
+        refresh(b);
+      }
+    }
+    stamp(b);
+    next.push(b);
+  }
+  bodies = next; wApplied = bodies; wAppliedLen = bodies.length;
+  simTime = r.simTime; merges = r.merges; nextId = Math.max(nextId, r.nextId);
+  if (replaced.length) {
+    const byId = new Map(bodies.map(b => [b.id, b]));
+    for (const [from, to] of replaced) {
+      if (cam.follow && cam.follow.id === from) cam.follow = byId.get(to) || null;
+      if (selected && selected.id === from) selected = byId.get(to) || null;
+    }
+  }
+  // New trail points, then the old ones trimmed, by the page's own rules.
+  if (showTrails && r.trail.length) {
+    const byId = new Map(bodies.map(b => [b.id, b]));
+    const t = r.trail;
+    for (let i = 0; i < t.length; i += 4) {
+      const b = byId.get(t[i]);
+      if (!b) continue;
+      b.trail.push(t[i + 1], t[i + 2], t[i + 3]);
+      if ((b.trail.length - b.ts) / 3 > TRAIL_MAX) thinTrail(b);
+    }
+  }
+  if (showTrails) {
+    const cut = simTime - trailLife();
+    for (const b of bodies) {
+      const tt = b.trail;
+      while (b.ts + 5 < tt.length && tt[b.ts + 5] <= cut) b.ts += 3;
+      if (b.ts > 600) { tt.splice(0, b.ts); b.ts = 0; }
+    }
+  }
+}
+function workerFrame(fdt) {
+  // Anything the player changed since the worker's last answer comes first:
+  // the worker is given the changed copy, and its answer from before is
+  // dropped rather than drawn over the change.
+  if (copyEdited()) sendLoad();
+  if (wResult) {
+    const r = wResult; wResult = null;
+    applyWorkerResult(r);
+    if (!paused) {
+      ema('steps', r.steps); ema('phys', r.ms);
+      const ratio = r.want > 0 ? r.done / r.want : 1;
+      actualSpeed += (SPEEDS[speedIdx] * ratio - actualSpeed) * 0.1;
+      syncTargets();
+      challengeTick(r.done);
+    }
+  }
+  // A challenge or the targets may have changed a flag just now.
+  if (copyEdited()) sendLoad();
+  if (paused || !bodies.length) { actualSpeed = SPEEDS[speedIdx]; wWant = 0; return; }
+  commitScrub();
+  wWant += SPEEDS[speedIdx] * fdt * 60;
+  if (wInFlight === 0) {
+    physicsWorker.postMessage({ type: 'advance', epoch: wEpoch, want: wWant, budget: STEP_BUDGET_MS, trails: showTrails, zoom: cam.zoom, life: trailLife(), followId: cam.follow ? cam.follow.id : -1 });
+    wInFlight++;
+    wWant = 0;
+  }
+  historyClock += fdt;
+  if (historyClock >= HISTORY_EVERY) {
+    historyClock = 0;
+    history.push(snapshot());
+    if (history.length > HISTORY_LEN) history.shift();
+  }
+}
+
 /* ================= Main loop ================= */
 // Where each frame's time goes, smoothed over about a second; read it from the
 // console as __pu.perf when a scene feels slow. It only measures.
@@ -2639,7 +2861,12 @@ function frame(now, manual) {
   ema('frame', now - last);
   last = now;
   const tStart = performance.now();
-  if (!paused && bodies.length) {
+  if (challenge && challenge.daily) {
+    // The daily puzzle steps on the page, in daily.js's ticks, so the server's run matches it.
+    if (!paused && challenge.state === 'running') dailyFrame(fdt);
+  } else if (physicsWorker) {
+    workerFrame(fdt);
+  } else if (!paused && bodies.length) {
     commitScrub();
     const want = SPEEDS[speedIdx] * fdt * 60;
     let todo = want, done = 0;
@@ -2659,7 +2886,7 @@ function frame(now, manual) {
     const ratio = want > 0 ? done / want : 1;
     actualSpeed += (SPEEDS[speedIdx] * ratio - actualSpeed) * 0.1;
     tidalCheck(done);
-    cull();
+    cull(cam.follow);
     syncTargets();
     challengeTick(done);
     historyClock += fdt;
@@ -2679,15 +2906,18 @@ function frame(now, manual) {
   updateHeat();
   drawBackground();
   if (showField) drawField();
+  if (showHabitable) drawHabitable();
   if (showTrails) drawTrails();
   drawChallengeMarks();
   drawOrbitEllipse();
+  drawOverlays();
   for (const b of bodies) if (b.kind !== 'star' && b.kind !== 'bh') drawBody(b);
   for (const b of bodies) if (b.kind === 'star' || b.kind === 'bh') drawBody(b);
   drawEffects(fdt);
   drawVelocityArrow();
   drawAim();
   drawLaunch();
+  drawPlace();
   updateHud();
   ema('draw', performance.now() - tDraw);
   if (!manual) requestAnimationFrame(frame);
@@ -2712,14 +2942,20 @@ window.addEventListener('resize', resize);
 resize();
 if (window.ResizeObserver && document.querySelector('.site-bar')) new ResizeObserver(measureChrome).observe(document.querySelector('.site-bar'));
 window.addEventListener('load', measureChrome);
-loadScene('solar');
+// A link can open a particular scene (the How it works pages do): ?scene=trojans.
+{
+  const asked = new URLSearchParams(location.search).get('scene');
+  loadScene(asked && Object.prototype.hasOwnProperty.call(SCENES, asked) ? asked : 'solar');
+}
 syncControls();
 requestAnimationFrame(frame);
 window.__pu = {
   get bodies() { return bodies; }, cam, loadScene, audio, ensureAudio, playImpact, makeBody, addBody, computeAcc, step, tidalCheck,
   snapshot, restore, undo, get undoStack() { return undoStack; }, get history() { return history; },
   packCode, unpackCode, universeData, applyUniverse, startChallenge, get challenge() { return challenge; },
-  orbitOf, updateHeat, perf,
+  orbitOf, orbitVerdict, updateHeat, perf,
+  get usingWorker() { return !!physicsWorker; },
+  startDaily,
   // One frame by hand, for measuring when the page is not being animated.
   tick(ms = 1000 / 60) { frame(last + ms, true); }, get simTime() { return simTime; }, CHALLENGES,
 };

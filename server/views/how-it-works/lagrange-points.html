@@ -1,0 +1,59 @@
+<!--
+  How Lagrange points work. Poured into _page.html; the scene is
+  public/explainers/lagrange-points/scene.js, the physics art.js. Chapter ids:
+  hill, points, trojans, roche. Each chapter ends with a link into Pocket
+  Universe (/pocket-universe/?scene=...), which opens on a matching scene.
+-->
+        <section class="hiw-chapter" id="hill" aria-labelledby="h-hill">
+          <p class="hiw-chapter-num">Chapter 1</p>
+          <h2 id="h-hill">A planet's own patch</h2>
+          <p>A moon goes round its planet while the planet goes round the star. Both pull on the moon. Close to the planet, the planet's pull wins and the moon is the planet's. Far enough out, the star's wins, and it takes the moon away.</p>
+          <p>The edge of the planet's patch is its <button class="hiw-term" data-term="hill">Hill sphere</button>. Its size depends on how heavy the planet is next to the star, and on how far out the planet is. For the Earth it reaches about 1.5 million km, roughly four times as far as the Moon.</p>
+          <p class="hiw-try"><strong>Try it.</strong> Move the moon out past the edge and watch the star take it. Then <a href="/pocket-universe/?scene=solar">select a planet in Pocket Universe</a> to see its moon zone.</p>
+        </section>
+
+        <section class="hiw-chapter" id="points" aria-labelledby="h-points">
+          <p class="hiw-chapter-num">Chapter 2</p>
+          <h2 id="h-points">Five places to stop</h2>
+          <p>Watch the star and the planet from a camera that turns with them, and the picture stands still. In that view there are five places where something small could stay put, because the pulls of the star and planet and the swing of the turning just cancel. These are the <button class="hiw-term" data-term="lagrange">Lagrange points</button>.</p>
+          <p>L1 sits between the planet and the star, L2 just beyond the planet, both about one Hill sphere out. L3 is on the far side of the star. L4 and L5 sit on the planet's own path, 60° ahead and 60° behind.</p>
+          <p>The Earth's L1 and L2 are useful places to park. The SOHO observatory watches the Sun from near L1, about 1.5 million km sunward. The James Webb telescope circles L2, 1.5 million km the other way, where the Sun, the Earth and the Moon all stay behind it.</p>
+          <p class="hiw-try"><strong>Try it.</strong> Make the planet heavier and watch L1 and L2 move out.</p>
+        </section>
+
+        <section class="hiw-chapter" id="trojans" aria-labelledby="h-trojans">
+          <p class="hiw-chapter-num">Chapter 3</p>
+          <h2 id="h-trojans">Trojans</h2>
+          <p>Nudge something away from L1, L2 or L3 and it drifts off. L4 and L5 are different: a small body there wanders around the point in slow loops but stays. Jupiter has swarms of asteroids at both, called <button class="hiw-term" data-term="trojan">Trojans</button>, sharing its orbit round the Sun. NASA's Lucy probe is on its way to visit some of them.</p>
+          <p>There is a catch. L4 and L5 only hold on to things if the star outweighs the planet by more than about 25 times (24.96, to be exact). Jupiter is a thousandth of the Sun's mass, so its Trojans are safe.</p>
+          <p class="hiw-try"><strong>Try it.</strong> Make the planet heavier than one part in 26 and watch the swarms come apart. Then open <a href="/pocket-universe/?scene=trojans">Trojans in Pocket Universe</a>.</p>
+        </section>
+
+        <section class="hiw-chapter" id="roche" aria-labelledby="h-roche">
+          <p class="hiw-chapter-num">Chapter 4</p>
+          <h2 id="h-roche">Too close</h2>
+          <p>A planet pulls harder on the near side of a moon than on the far side. Usually the moon's own gravity holds it together anyway. But that difference grows quickly as the moon comes closer, and inside a certain distance, the <button class="hiw-term" data-term="roche">Roche limit</button>, it wins. A moon held together by its own gravity is pulled apart.</p>
+          <p>For a moon as dense as its planet the limit is about 2.44 times the planet's radius. The pieces spread round the orbit into a ring, and almost all known planetary rings lie inside their planet's Roche limit. In July 1992 Comet Shoemaker&ndash;Levy 9 passed inside Jupiter's limit and was torn into more than 20 pieces, which hit Jupiter two years later.</p>
+          <p class="hiw-try"><strong>Try it.</strong> Bring the closest approach inside the dashed line. Then hold a star in <a href="/pocket-universe/?scene=solar">Pocket Universe</a> and send a planet skimming past it.</p>
+        </section>
+<!-- end of chapters -->
+    <section class="hiw-sources" aria-labelledby="h-sources">
+      <h2 id="h-sources">Sources and notes</h2>
+      <p>Chapters 1 to 3 are worked out in your browser: a star, a planet and small bodies too light to pull back, seen from a frame that turns with the planet (the restricted three-body problem). The planets are far heavier for their star than real ones, so that the Hill sphere and the points are big enough to see. Chapter 4 holds the moon together until it crosses the limit and then lets every piece go its own way, which is the idea of the Roche limit drawn simply rather than a model of a real moon.</p>
+      <ol>
+        <li>Wikipedia, <a href="https://en.wikipedia.org/wiki/Hill_sphere" rel="noopener">Hill sphere</a>: its radius is about the distance to the star times the cube root of m / 3M, and about 1.5 million km for the Earth.</li>
+        <li>Wikipedia, <a href="https://en.wikipedia.org/wiki/Lagrange_point" rel="noopener">Lagrange point</a>: L4 and L5 sit 60° ahead and behind, and are stable when the larger mass is more than 24.96 times the smaller.</li>
+        <li>NASA, <a href="https://soho.nascom.nasa.gov/about/orbit.html" rel="noopener">SOHO's orbit</a>: around L1, about 1.5 million km from the Earth towards the Sun.</li>
+        <li>NASA, <a href="https://science.nasa.gov/mission/webb/orbit/" rel="noopener">Webb's orbit</a>: around L2, about 1.5 million km from the Earth.</li>
+        <li>NASA, <a href="https://science.nasa.gov/mission/lucy/" rel="noopener">Lucy</a>: a mission to fly by Trojan asteroids that share Jupiter's orbit.</li>
+        <li>Wikipedia, <a href="https://en.wikipedia.org/wiki/Roche_limit" rel="noopener">Roche limit</a>: about 2.44 times the planet's radius for a fluid moon of the same density, and almost all known planetary rings lie within their Roche limit.</li>
+        <li>NASA, <a href="https://science.nasa.gov/solar-system/comets/p-shoemaker-levy-9/" rel="noopener">Comet Shoemaker&ndash;Levy 9</a>: torn apart by Jupiter's tides in July 1992, into more than 20 pieces that struck Jupiter from 16 to 22 July 1994.</li>
+      </ol>
+    </section>
+
+    <template id="hiw-glossary">
+      <p data-def="hill" data-title="Hill sphere">The region round a planet where its own gravity, rather than the star's, decides what orbits it.</p>
+      <p data-def="lagrange" data-title="Lagrange points">Five points where a small body can keep the same place relative to a star and a planet going round each other.</p>
+      <p data-def="trojan" data-title="Trojans">Small bodies sharing a planet's orbit, gathered round its L4 and L5 points.</p>
+      <p data-def="roche" data-title="Roche limit">The distance inside which a planet's tides are stronger than the gravity holding a moon together.</p>
+    </template>

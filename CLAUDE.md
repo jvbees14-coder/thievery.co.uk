@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ```bash
 npm start              # serve on PORT (default 3000)
 npm run dev            # same, with --watch
-npm test               # all eleven suites, in order; any failure stops the run
+npm test               # all twelve suites, in order; any failure stops the run
 npm run test:source    # the source as bytes: no literal control characters
 npm run test:game      # the card game: real server, real clients, whole rounds played out
 npm run test:powerups  # the five/six-hand power-up rules, played against game.js directly
@@ -15,6 +15,7 @@ npm run test:site      # the front hall, the addresses, the explainers, and the 
 npm run test:battle    # the marker, a match played out, the one rule about the back, and the review schedule
 npm run test:switchhead # the shedding rules against shed.js, then a game over the socket
 npm run test:lockup    # Lockup's rules, run as the browser runs them, and whole games played out
+npm run test:universe  # Pocket Universe's daily board (a solve replayed) and its gallery, over HTTP
 npm run test:flashcards # the flashcards room over HTTP, and cards in and out as a file
 npm run test:mindmaps  # the mind maps over HTTP: the tree check, the revisions, whose map
 npm run test:missions  # Web Push against RFC 8291, the dispatch rules, and the room with a fake push service
@@ -66,6 +67,7 @@ One server, a hall and five rooms off it:
 | `/missions`, `/missions/admin` | `server/missions.js` — the join page, and the control room behind the admin account | never / admin |
 | `/gerrymander/` | static files out of `public/gerrymander/`, with a redirect from `/gerrymander` in `server/index.js` | never |
 | `/pocket-universe/` | static files out of `public/pocket-universe/`, Gerrymander's arrangement (redirect, bar on the way out) plus our tokens | never |
+| `/api/site/universe/…` | `server/universe.js` — Pocket Universe's daily board and gallery | to post |
 | `/lockup` | `server/site.js` — one view, `server/views/lockup.html`; the game is `public/lockup-rules.js` and `public/lockup.{js,css}` | never |
 | `/about`, `/privacy` | `server/site.js` — plain pages, up even in an outage | never |
 | `/tools`, `/tools/<slug>` | `server/site.js` and `server/tools.js` — the tools index and any tool pages | never |
@@ -116,15 +118,43 @@ the game's) and not `prefs.js` (it would write over the game's own
 icons itself. The game's source keeps its plain-element rules inside `#app`
 for the same reason, so the bar is never restyled by the game.
 
-**Pocket Universe** (`public/pocket-universe/`) is a gravity sandbox: one
-self-contained `index.html` (canvas, physics, sound, saves, challenges),
-`manifest.webmanifest`, `sw.js` and `icons/`. No login, nothing sent to us;
-what it keeps is three `localStorage` keys (`pu-sound`, `pu-saves`,
-`pu-done`), listed on `/privacy` and checked there by `test/site.test.js`.
-Like Gerrymander it is made in another project,
-`C:\Users\jvbee\OneDrive\Documents\Cool\pocket-universe`, and copied in: the
-four things above and nothing else (not its `.bat` launcher). There is no
-build; change it there, then copy. It is served exactly as Gerrymander is
+**Pocket Universe** (`public/pocket-universe/`) is a gravity sandbox:
+`index.html` (the page: drawing, input, sound, saves, challenges),
+`physics.js` (gravity, collisions, break-ups, tides: classic script, its
+top-level names shared with whatever loads it), `daily.js` (the daily
+puzzle), `worker.js` (runs physics.js on its own thread for the page),
+`manifest.webmanifest`, `sw.js` and `icons/`. What it keeps in the browser is
+three `localStorage` keys (`pu-sound`, `pu-saves`, `pu-done`), listed on
+`/privacy` and checked there by `test/site.test.js`. Like Gerrymander it is
+made in another project, `C:\Users\jvbee\OneDrive\Documents\Cool\pocket-universe`,
+and copied in: the files above and nothing else (not its `.bat` launcher).
+There is no build; change it there, then copy.
+
+Two things reach the server from it, both in `server/universe.js` and both
+for signed-in members only (`test/universe.test.js`):
+
+- **The daily puzzle's board.** A solve is sent as its moves, each stamped
+  with the tick it was made before, and replayed in a fresh `vm` context
+  running the game's own `physics.js` and `daily.js` read from
+  `public/pocket-universe/`. The replay is exact because the daily puzzle
+  steps in fixed ticks (`DAILY_TICK`), always on the page's thread (never the
+  worker), and seeds the physics' random numbers from the date (`seedRandom`
+  in physics.js). Anything in physics.js that decides an outcome must stay
+  deterministic: square roots, never `Math.hypot`, and `rng()`, never
+  `Math.random` (a body's colour is the one exception, as it decides
+  nothing). Change the physics and today's honest solves still replay,
+  because page and server change together; but the board is first solve of
+  the day, kept a fortnight (`universe.daily[YYYY-MM-DD][userId]`).
+- **The public gallery.** A share code and a name, decoded and checked here
+  before it is kept (`readCode`), up at once, 20 per member and 500 in all.
+  Members like and report; three reports hide an entry from everyone but the
+  admin, who sees report counts in the game's Gallery panel and can Keep
+  (clear them) or Remove. Owners can remove their own.
+
+A closed account takes its board rows, gallery entries, likes and reports
+with it (`Universe.removeAllFor` in `flashcards.js`). The page's address can
+name a scene to open, `?scene=trojans` (the Lagrange points explainer links
+in that way), and `?physics=main` keeps physics off the worker, to compare. It is served exactly as Gerrymander is
 (`/pocket-universe` redirects to the slash, `index.js` answers the page with
 `withBar`), with two differences that matter:
 
@@ -1014,7 +1044,7 @@ the socket.
 
 ## How it works
 
-Interactive explainers, a hundred of them in six sections: a canvas scene
+Interactive explainers, over a hundred of them in six sections: a canvas scene
 pinned beside writing cut into chapters, every chapter changing the scene.
 Plain pages like the tools (no login, nothing stored, up in an outage),
 listed in `server/explainers.js`; an unlisted view is a 404.
