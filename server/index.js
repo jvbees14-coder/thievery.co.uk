@@ -27,6 +27,7 @@ import * as Flashcards from './flashcards.js';
 import * as Site from './site.js';
 import * as Battle from './battle.js';
 import * as Switchhead from './switchhead.js';
+import * as Universe from './universe.js';
 import * as Mindmaps from './mindmaps.js';
 import * as Missions from './missions.js';
 import * as Stats from './stats.js';
@@ -1123,6 +1124,8 @@ wss.on('connection', (ws, req) => {
     if (Battle.socket(ws, msg)) return;
     // Switchhead shares it on the same terms, under its own prefix.
     if (Switchhead.socket(ws, msg)) return;
+    // And Pocket Universe's shared skies, under theirs.
+    if (Universe.socket(ws, msg)) return;
     try {
       if (msg.type === 'create' || msg.type === 'join') handleJoin(ws, msg);
       else if (msg.type === 'ping') send(ws, { type: 'pong' });
@@ -1135,6 +1138,7 @@ wss.on('connection', (ws, req) => {
     handleDisconnect(ws);
     Battle.closed(ws);
     Switchhead.closed(ws);
+    Universe.closed(ws);
   });
   ws.on('error', () => {});
 });
@@ -1161,6 +1165,7 @@ setInterval(() => {
   }
   Battle.sweep(now);
   Switchhead.sweep(now);
+  Universe.sweep(now);
 }, 60_000);
 
 // The house decks are checked before anything is served, so a deck with a

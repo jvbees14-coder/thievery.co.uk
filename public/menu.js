@@ -89,7 +89,7 @@
   // --- drawing ---------------------------------------------------------------
 
   function render() {
-    const { user, play, collection, battle, switchhead, mindmaps, rooms } = state;
+    const { user, play, collection, battle, switchhead, mindmaps, rooms, universe } = state;
 
     $('#hello').textContent = user.displayName;
     const hour = new Date().getHours();
@@ -164,6 +164,13 @@
     $('#tile-lockup-figure').textContent = lockup && lockup.games
       ? `Best: wave ${lockup.best}${lockup.best > 30 ? '' : ' of 30'} \u00b7 ${plural(lockup.games, 'game', 'games')}`
       : 'Keep the thieves out of the vault';
+    // Pocket Universe's tile says whether today's puzzle is done, and the streak.
+    const pu = universe || { played: false, streak: 0, solved: 0 };
+    $('#tile-universe-figure').textContent = pu.played
+      ? `Today's puzzle solved${pu.streak > 1 ? ` · ${pu.streak}-day streak` : ''}`
+      : pu.streak
+        ? `Today's puzzle is waiting · ${pu.streak}-day streak to keep`
+        : 'Throw planets about, or try today’s puzzle';
 
     // --- the admin's door
     for (const id of ['#tile-members', '#who-members']) $(id).hidden = !user.admin;
@@ -187,6 +194,7 @@
     renderSwitchhead(switchhead);
 
     renderLockup(lockup);
+    renderUniverse(play.universe);
     const bots = play.rounds - play.versus;
     const botWins = play.wins - play.versusWins;
     $('#stats-people').textContent = play.versus
@@ -282,6 +290,20 @@
     ].join('');
     const rooms = Object.entries(lk.rooms || {}).filter(([id]) => LOCKUP_ROOMS[id]).map(([id, r]) => `wave ${r.best} in ${LOCKUP_ROOMS[id]}`);
     $('#lockup-note').textContent = lk.games ? (rooms.length ? `Best by room: ${rooms.join(', ')}.` : 'Finish a game signed in and the rooms are listed here.') : 'Nothing yet.';
+  }
+
+  // Pocket Universe's record: the daily puzzle's streak, and races in shared rooms.
+  function renderUniverse(u) {
+    if (!u) return;
+    $('#universe-figures').innerHTML = [
+      figure(u.solved.toLocaleString('en-GB'), 'Puzzles solved'),
+      figure(u.streak.toLocaleString('en-GB'), 'Streak', u.best ? `best ${u.best}` : ''),
+      figure(u.solved ? u.average.toFixed(1) : '–', 'Moves per solve'),
+      figure(u.races.toLocaleString('en-GB'), 'Races', u.races ? `${plural(u.raceWins, 'win', 'wins')}` : ''),
+    ].join('');
+    $('#universe-note').textContent = u.solved || u.races
+      ? 'Every solve here was played back by the server before it counted.'
+      : 'Nothing yet. Solve the daily puzzle while signed in and this fills in.';
   }
 
   const rowFor = (play, key) => (key.startsWith('seats.') ? play.seats[key.slice(6)] : play[key]) || { rounds: 0, wins: 0 };

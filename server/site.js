@@ -168,6 +168,8 @@ function snapshot(user) {
     switchhead: { ...play.switchhead, rooms: Switchhead.openRooms() },
     // How many mind maps, and nothing about what is in them.
     mindmaps: { count: Maps.ofUser(user.id).length },
+    // Pocket Universe's tile: today's puzzle solved or not, and the streak.
+    universe: Universe.forUser(user.id),
     // A tile that leads somewhere shut should say so before it is pressed.
     rooms: {
       flashcards: Flashcards.isOpen(),
@@ -430,6 +432,7 @@ export function handle(req, res, url) {
         if (id && verb === 'like' && method === 'POST') return send(res, 200, Universe.like(requireUser(req), id));
         if (id && verb === 'report' && method === 'POST') return send(res, 200, Universe.report(requireUser(req), id));
         if (id && verb === 'keep' && method === 'POST') return send(res, 200, Universe.keep(requireUser(req), id));
+        if (id && verb === 'feature' && method === 'POST') return send(res, 200, Universe.feature(requireUser(req), id));
       }
 
       // The members panel. Accounts belong to the whole site rather than to

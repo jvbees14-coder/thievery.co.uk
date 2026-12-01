@@ -56,8 +56,24 @@ export function blank() {
     switchhead: switchBlank(),
     // --- and Lockup, which is played alone
     lockup: lockupBlank(),
+    // --- and Pocket Universe's daily puzzle and races
+    universe: universeBlank(),
   };
 }
+
+// Pocket Universe's record. Unlike Lockup's, every solve in it was played
+// back by the server before it was counted (universe.js), so the streak is
+// one the house can vouch for. `lastDay` is a day number (days since 1970),
+// so a streak is a matter of subtraction.
+const universeBlank = () => ({
+  solved: 0,    // daily puzzles solved, each counted on its own day only
+  moves: 0,     // moves those solves took, all told (the average is worked out)
+  streak: 0,    // days solved in a row, up to lastDay
+  best: 0,      // the longest such run
+  lastDay: 0,   // the most recent day solved
+  races: 0,     // head-to-head races finished in a shared room
+  raceWins: 0,  // of those, the ones won outright
+});
 
 // Lockup is a game for one that runs entirely in the browser, so what is
 // kept here is what the page said happened and nothing checks it. That is
@@ -134,6 +150,7 @@ function fill(mine) {
   mine.battle = { ...battleBlank(), ...(mine.battle || {}) };
   mine.switchhead = { ...switchBlank(), ...(mine.switchhead || {}) };
   mine.lockup = { ...lockupBlank(), ...(mine.lockup || {}) };
+  mine.universe = { ...universeBlank(), ...(mine.universe || {}) };
   return mine;
 }
 
@@ -302,6 +319,42 @@ export function recordLockup(userId, { waves = 0, room = '', stopped = 0, daily 
 }
 
 /**
+ * A daily Pocket Universe puzzle has been solved and played back, and was
+ * this account's first solve of that day. `dayNumber` is days since 1970.
+ * Yesterday's puzzle solved after today's counts, but cannot rejoin a streak.
+ */
+export function recordUniverse(userId, { dayNumber, moves = 0 }) {
+  if (!userId || !available()) return;
+  const mine = recordFor(userId);
+  const u = mine.universe;
+  u.solved += 1;
+  u.moves += moves;
+  if (dayNumber === u.lastDay + 1) u.streak += 1;
+  else if (dayNumber > u.lastDay + 1) u.streak = 1;
+  if (dayNumber > u.lastDay) u.lastDay = dayNumber;
+  if (u.streak > u.best) u.best = u.streak;
+  if (!mine.first) mine.first = Date.now();
+  mine.last = Date.now();
+  touch();
+}
+
+/** A head-to-head race in a Pocket Universe room has been settled. */
+export function recordUniverseRace(userId, { won = false } = {}) {
+  if (!userId || !available()) return;
+  const mine = recordFor(userId);
+  mine.universe.races += 1;
+  if (won) mine.universe.raceWins += 1;
+  if (!mine.first) mine.first = Date.now();
+  mine.last = Date.now();
+  touch();
+}
+
+/** A streak counts as running while its last day is today or yesterday. */
+export function universeStreak(u, today = Math.floor(Date.now() / 86_400_000)) {
+  return u.lastDay >= today - 1 ? u.streak : 0;
+}
+
+/**
  * What the menu is told. A fresh account has never played anything, which is
  * a blank record rather than an absence: the page prints zeros and says so in
  * words, and has nothing to special-case.
@@ -348,6 +401,11 @@ export function forUser(userId) {
       headRate: mine.switchhead.games ? mine.switchhead.heads / mine.switchhead.games : 0,
     },
     lockup: { ...mine.lockup, winRate: mine.lockup.games ? mine.lockup.wins / mine.lockup.games : 0 },
+    universe: {
+      ...mine.universe,
+      streak: universeStreak(mine.universe),
+      average: mine.universe.solved ? mine.universe.moves / mine.universe.solved : 0,
+    },
   };
 }
 

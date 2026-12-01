@@ -15,7 +15,7 @@ npm run test:site      # the front hall, the addresses, the explainers, and the 
 npm run test:battle    # the marker, a match played out, the one rule about the back, and the review schedule
 npm run test:switchhead # the shedding rules against shed.js, then a game over the socket
 npm run test:lockup    # Lockup's rules, run as the browser runs them, and whole games played out
-npm run test:universe  # Pocket Universe's daily board (a solve replayed) and its gallery, over HTTP
+npm run test:universe  # Pocket Universe's daily board (a solve replayed), gallery and shared rooms (over a socket)
 npm run test:flashcards # the flashcards room over HTTP, and cards in and out as a file
 npm run test:mindmaps  # the mind maps over HTTP: the tree check, the revisions, whose map
 npm run test:missions  # Web Push against RFC 8291, the dispatch rules, and the room with a fake push service
@@ -67,7 +67,7 @@ One server, a hall and five rooms off it:
 | `/missions`, `/missions/admin` | `server/missions.js` — the join page, and the control room behind the admin account | never / admin |
 | `/gerrymander/` | static files out of `public/gerrymander/`, with a redirect from `/gerrymander` in `server/index.js` | never |
 | `/pocket-universe/` | static files out of `public/pocket-universe/`, Gerrymander's arrangement (redirect, bar on the way out) plus our tokens | never |
-| `/api/site/universe/…` | `server/universe.js` — Pocket Universe's daily board and gallery | to post |
+| `/api/site/universe/…` | `server/universe.js` — Pocket Universe's daily board and gallery (its rooms are on the socket, `universe:` messages) | to post |
 | `/lockup` | `server/site.js` — one view, `server/views/lockup.html`; the game is `public/lockup-rules.js` and `public/lockup.{js,css}` | never |
 | `/about`, `/privacy` | `server/site.js` — plain pages, up even in an outage | never |
 | `/tools`, `/tools/<slug>` | `server/site.js` and `server/tools.js` — the tools index and any tool pages | never |
@@ -124,13 +124,14 @@ for the same reason, so the bar is never restyled by the game.
 top-level names shared with whatever loads it), `daily.js` (the daily
 puzzle), `worker.js` (runs physics.js on its own thread for the page),
 `manifest.webmanifest`, `sw.js` and `icons/`. What it keeps in the browser is
-three `localStorage` keys (`pu-sound`, `pu-saves`, `pu-done`), listed on
-`/privacy` and checked there by `test/site.test.js`. Like Gerrymander it is
+five `localStorage` keys (`pu-sound`, `pu-saves`, `pu-done`, `pu-daily` for
+the streak and share line, `pu-tour` once the first-visit tour is seen),
+listed on `/privacy` and checked there by `test/site.test.js`. Like Gerrymander it is
 made in another project, `C:\Users\jvbee\OneDrive\Documents\Cool\pocket-universe`,
 and copied in: the files above and nothing else (not its `.bat` launcher).
 There is no build; change it there, then copy.
 
-Two things reach the server from it, both in `server/universe.js` and both
+Three things reach the server from it, all in `server/universe.js` and all
 for signed-in members only (`test/universe.test.js`):
 
 - **The daily puzzle's board.** A solve is sent as its moves, each stamped
@@ -144,17 +145,39 @@ for signed-in members only (`test/universe.test.js`):
   `Math.random` (a body's colour is the one exception, as it decides
   nothing). Change the physics and today's honest solves still replay,
   because page and server change together; but the board is first solve of
-  the day, kept a fortnight (`universe.daily[YYYY-MM-DD][userId]`).
+  the day, kept a fortnight (`universe.daily[YYYY-MM-DD][userId]`). A counted
+  solve also goes into the account's stats (`stats.universe`: solved, moves,
+  streak, best), shown on the hall's tile and in the Stats panel. There are
+  six kinds of puzzle; days before `DAILY_MORE_FROM` in daily.js are dealt
+  from the first three only, so a past day is always the puzzle it was. Never
+  change how a past day is dealt (the kinds list, their order, or a puzzle's
+  numbers): the page's archive replays them and yesterday's board is still
+  open. The test's solver (`solvePuzzle`) has to solve whatever today's kind
+  is, so a new kind needs a strategy there too.
 - **The public gallery.** A share code and a name, decoded and checked here
   before it is kept (`readCode`), up at once, 20 per member and 500 in all.
   Members like and report; three reports hide an entry from everyone but the
   admin, who sees report counts in the game's Gallery panel and can Keep
-  (clear them) or Remove. Owners can remove their own.
+  (clear them) or Remove. Owners can remove their own. Each entry keeps a
+  `sketch` (its biggest bodies, made here from the code) that the gallery
+  draws as a preview, and may name the entry it is a remix of. The admin can
+  feature one entry (`universe.featured`), shown at the top.
+- **Shared rooms**, on the socket (`universe:` messages, after Battle and
+  Switchhead in `index.js`). Memory only, four-letter codes, eight people.
+  The host's page runs the physics and sends its sky (`PR1:` plus the bodies,
+  deflated, at most 15,000 characters) every 300 ms; the server relays it
+  without decoding it, and passes guests' throws (checked as numbers) to the
+  host. A race deals every member one puzzle from a key the server makes up
+  (`race-CODE-n-xxxxxxxx`, which `replay` accepts only with `wait`), plays
+  each solve back exactly as a daily one, and settles on fewest moves, then
+  ticks; finished races go into `stats.universe` (races, raceWins).
 
 A closed account takes its board rows, gallery entries, likes and reports
 with it (`Universe.removeAllFor` in `flashcards.js`). The page's address can
 name a scene to open, `?scene=trojans` (the Lagrange points explainer links
-in that way), and `?physics=main` keeps physics off the worker, to compare. It is served exactly as Gerrymander is
+in that way); `?daily` opens today's puzzle (the link a shared result
+carries), `?room=ABCD` joins a room, and `?physics=main` keeps physics off
+the worker, to compare. It is served exactly as Gerrymander is
 (`/pocket-universe` redirects to the slash, `index.js` answers the page with
 `withBar`), with two differences that matter:
 

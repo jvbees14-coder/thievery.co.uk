@@ -105,12 +105,12 @@ function makeBody(x, y, vx, vy, m, opts = {}) {
     mine: !!opts.mine, target: !!opts.target, group: opts.group || 0, grace: opts.grace || 0,
     // A colour only, so it never draws on rng(): a seeded run must not be
     // shifted by bodies made just to be drawn (the ghost while aiming).
-    hue: opts.hue ?? Math.random() * 360, tint: opts.tint || null, trail: [], ts: 0, heat: 0, flux: 0, sun: null, born: simTime,
+    hue: opts.hue ?? Math.random() * 360, tint: opts.tint || null, label: opts.label || null, trail: [], ts: 0, heat: 0, flux: 0, sun: null, born: simTime,
   };
   refresh(b);
   return b;
 }
-function nameOf(b) { return `${b.debris ? 'Fragment' : KIND_NAMES[b.kind]} ${b.id}`; }
+function nameOf(b) { return b.label || `${b.debris ? 'Fragment' : KIND_NAMES[b.kind]} ${b.id}`; }
 
 /* ================= Physics: direct sum for small systems ================= */
 let collisionPairs = [];
@@ -259,10 +259,51 @@ function gridCollisions() {
 function computeAcc() {
   collisionPairs.length = 0;
   maxAcc2 = 0;
-  if (bodies.length < TREE_MIN) { computeAccDirect(); return; }
-  buildTree();
-  for (let i = 0; i < bodies.length; i++) treeForce(i);
-  gridCollisions();
+  if (bodies.length < TREE_MIN) computeAccDirect();
+  else {
+    buildTree();
+    for (let i = 0; i < bodies.length; i++) treeForce(i);
+    gridCollisions();
+  }
+  relativity();
+}
+
+/* ================= Black holes: the bend Einstein added =================
+   Close to a black hole, Newton's pull is not the whole story. To first order
+   general relativity adds a term that grows with how fast something sweeps
+   round (its angular momentum, h): the pull becomes
+       G·M/r² · (1 + 3h²/(c²r²)),
+   which is what makes an orbit's long axis turn a little each time round, by
+   6πGM/(c²a(1−e²)) radians: the precession of Mercury, here strong enough to
+   watch. The speed of light is scaled to the game (C_LIGHT), so the effect
+   shows within a few dozen radii of a black hole and is tiny anywhere else.
+   Only black holes do it, and only to lighter things, and it costs nothing
+   when there are none: one pass to find them. */
+const C_LIGHT = 40;
+const GR_MAX = 2;            // never more than three times Newton's pull, even at the edge
+function relativity() {
+  const n = bodies.length;
+  let any = false;
+  for (let i = 0; i < n; i++) if (bodies[i].bh) { any = true; break; }
+  if (!any) return;
+  const c2 = C_LIGHT * C_LIGHT;
+  for (let i = 0; i < n; i++) {
+    const h = bodies[i];
+    if (!h.bh) continue;
+    for (let j = 0; j < n; j++) {
+      const b = bodies[j];
+      if (b === h || b.bh || b.m >= h.m) continue;
+      const rx = b.x - h.x, ry = b.y - h.y;
+      const r2 = rx * rx + ry * ry + SOFT2;
+      const L = rx * (b.vy - h.vy) - ry * (b.vx - h.vx);
+      const k = Math.min(3 * L * L / (c2 * r2), GR_MAX);
+      if (k < 1e-4) continue;
+      const f = k * G * h.m / (r2 * Math.sqrt(r2));
+      b.ax -= rx * f; b.ay -= ry * f;
+      const a2 = b.ax * b.ax + b.ay * b.ay;
+      if (a2 > maxAcc2) maxAcc2 = a2;
+    }
+  }
 }
 
 /* Smaller steps when something is being pulled hard (a close pass), so it doesn't get flung out by rounding error. */

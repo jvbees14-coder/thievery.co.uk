@@ -216,6 +216,45 @@ canvas#sky.panning { cursor: grabbing; }
 .daily-board li.you { color: var(--pu-accent); }
 .msg.err { color: var(--pu-bad); }
 .msg.ok { color: var(--pu-good); }
+.daily-stats { display: flex; flex-wrap: wrap; gap: 4px 14px; font: 12px var(--pu-mono); font-variant-numeric: tabular-nums; color: var(--pu-dim); }
+.daily-stats b { color: var(--pu-ink); font-weight: 600; }
+.daily-archive { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: var(--pu-dim); }
+.daily-archive select, .room-join input {
+  font: 13px var(--pu-body); color: var(--pu-ink); background: var(--pu-void);
+  border: 1px solid var(--pu-line); border-radius: 8px; padding: 6px 8px;
+}
+.sketch { width: 96px; height: 64px; border-radius: 8px; background: var(--pu-void); border: 1px solid var(--pu-line); flex: none; }
+.list li.featured { border-color: rgba(255, 179, 92, 0.55); background: rgba(255, 179, 92, 0.06); }
+.list .tag { font: 600 10.5px var(--pu-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--pu-accent); }
+.list .credit a { color: var(--pu-focus); }
+.remix-line { display: flex; gap: 8px; align-items: center; font-size: 12.5px; color: var(--pu-dim); }
+.room-code { font: 700 28px/1 var(--pu-mono); letter-spacing: 0.18em; color: var(--pu-accent); }
+.room-people { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.room-people li { border: 1px solid var(--pu-line); border-radius: 999px; padding: 3px 10px; font-size: 12.5px; }
+.room-people li.host::after { content: ' · host'; color: var(--pu-dim); }
+.room-people li.you { border-color: var(--pu-focus); }
+.room-join { display: flex; gap: 8px; flex-wrap: wrap; }
+.room-join input { width: 7ch; text-transform: uppercase; letter-spacing: 0.15em; font-family: var(--pu-mono); }
+.race-board { margin: 0; padding-left: 22px; display: grid; gap: 2px; font: 12.5px var(--pu-mono); font-variant-numeric: tabular-nums; }
+.race-board li.win { color: var(--pu-good); }
+.race-board li.you { text-decoration: underline; text-underline-offset: 3px; }
+#roomBadge { font-family: var(--pu-mono); letter-spacing: 0.08em; }
+.tour {
+  position: fixed; z-index: 120; left: 50%; transform: translateX(-50%);
+  top: calc(120px + max(env(safe-area-inset-top, 0px), var(--pu-top)));
+  width: min(420px, calc(100% - 32px)); display: grid; gap: 10px;
+  background: var(--pu-panel-solid); border: 1px solid var(--pu-focus); border-radius: 14px; padding: 14px 16px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+}
+.tour h2 { margin: 0; font: 700 15px/1.25 var(--pu-display); }
+.tour p { margin: 0; color: var(--pu-ink); font-size: 13.5px; }
+.tour .row { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; align-items: center; }
+.tour .step { margin-right: auto; font: 12px var(--pu-mono); color: var(--pu-dim); }
+.tour a { color: var(--pu-focus); }
+.tour-ring {
+  position: fixed; z-index: 119; pointer-events: none; border-radius: 12px;
+  border: 2px solid var(--pu-focus); box-shadow: 0 0 0 4px rgba(157, 184, 255, 0.25);
+}
 
 @media (max-width: 640px) {
   .brand h1 { font-size: 14px; }
@@ -270,6 +309,7 @@ canvas#sky.panning { cursor: grabbing; }
       <div><dt>Elapsed</dt><dd id="stTime">0.00 yr</dd></div>
       <div><dt>Merges</dt><dd id="stMerges">0</dd></div>
     </dl>
+    <button class="btn outline" id="roomBadge" hidden title="Your shared room"></button>
     <button class="btn primary" id="installBtn" hidden>Install app</button>
   </div>
 </header>
@@ -282,6 +322,7 @@ canvas#sky.panning { cursor: grabbing; }
   <div class="result" id="chResult" hidden></div>
   <div class="row">
     <button class="btn primary" id="chPlay">Start</button>
+    <button class="btn primary" id="chShare" hidden>Share result</button>
     <button class="btn outline" id="chRetry">Retry</button>
     <button class="btn outline" id="chNext" hidden>Next challenge</button>
     <button class="btn outline" id="chExit">Exit</button>
@@ -362,6 +403,15 @@ canvas#sky.panning { cursor: grabbing; }
       </div>
     </div>
     <div class="group">
+      <span class="label">Real systems</span>
+      <div class="row" id="realScenes">
+        <button class="btn" data-scene="realsolar">The Solar System</button>
+        <button class="btn" data-scene="earthmoon">Earth and Moon</button>
+        <button class="btn" data-scene="jupiter">Jupiter's moons</button>
+        <button class="btn" data-scene="trappist">TRAPPIST-1</button>
+      </div>
+    </div>
+    <div class="group">
       <span class="label">New body <span id="massReadout"></span></span>
       <div class="row" id="masses"></div>
     </div>
@@ -396,6 +446,8 @@ canvas#sky.panning { cursor: grabbing; }
         <button class="btn outline" id="libraryBtn">Save &amp; share</button>
         <button class="btn outline" id="galleryBtn">Gallery</button>
         <button class="btn outline" id="challengesBtn">Challenges</button>
+        <button class="btn outline" id="roomBtn">Room</button>
+        <button class="btn outline" id="tourBtn" title="A short tour of what's here">Tour</button>
         <button class="btn outline" id="recordBtn" title="Record the sky as a video clip (R)">Record</button>
       </div>
     </div>
@@ -438,6 +490,7 @@ canvas#sky.panning { cursor: grabbing; }
       <input type="text" id="publishName" maxlength="60" placeholder="Name it" aria-label="Gallery name">
       <button class="btn primary" type="submit">Publish</button>
     </form>
+    <label class="remix-line" id="remixLine" hidden><input type="checkbox" id="remixCheck" checked> <span id="remixText"></span></label>
     <div class="msg" id="publishMsg"></div>
   </div>
 </section>
@@ -449,6 +502,7 @@ canvas#sky.panning { cursor: grabbing; }
     <button class="btn" id="galNew" aria-pressed="true">Newest</button>
     <button class="btn" id="galTop" aria-pressed="false">Most liked</button>
   </div>
+  <ul class="list" id="galFeatured"></ul>
   <ul class="list" id="galleryList"></ul>
   <div class="row"><button class="btn outline" id="galMore" hidden>Show more</button></div>
   <div class="msg" id="galleryMsg"></div>
@@ -465,6 +519,19 @@ canvas#sky.panning { cursor: grabbing; }
     <h3>Challenges</h3>
     <ul class="list" id="challengeList"></ul>
   </div>
+</section>
+
+<section class="panel" id="roomPanel" role="dialog" aria-modal="true" aria-labelledby="roomTitle" hidden>
+  <header><h2 id="roomTitle">Shared room</h2><button class="btn outline" data-close>Close</button></header>
+  <div id="roomBody"></div>
+  <div class="msg" id="roomMsg"></div>
+</section>
+
+<div class="tour-ring" id="tourRing" hidden></div>
+<section class="tour" id="tour" role="dialog" aria-labelledby="tourTitle" aria-live="polite" hidden>
+  <h2 id="tourTitle"></h2>
+  <p id="tourText"></p>
+  <div class="row"><span class="step" id="tourStep"></span><button class="btn outline" id="tourSkip">Skip tour</button><button class="btn primary" id="tourNext">Next</button></div>
 </section>
 
 <script src="physics.js"></script>
@@ -525,7 +592,7 @@ Object.assign(hooks, {
   impact(energy, total, small, x, y, blackHole, starHit) { playImpact(energy, total, small, toScreen(x, y).x, blackHole, starHit); },
   effect(e) { effects.push(e); },
   flash(text) { flashMessage(text); },
-  merging(a, b) { if (challenge) challengeMerge(a, b); },
+  merging(a, b) { feedDisc(a, b); if (challenge) challengeMerge(a, b); },
   shredded(s) { if (challenge) challengeShred(s); },
   replaced(from, to) { if (cam.follow === from) cam.follow = to; if (selected === from) selected = to; },
 });
@@ -723,12 +790,24 @@ function snapshot() {
   }
   return { a, simTime, merges, nextId, sel: selected ? selected.id : -1, follow: cam.follow ? cam.follow.id : -1, ch: challenge ? { ...challenge.counters } : null };
 }
+/* Real bodies (the real-systems scenes) keep their names and looks by id, so
+   an undo, a rewind or the physics thread hands them back still named. */
+const realBodies = new Map();   // id -> { label, look, type }
+function nameReal(b, label, look, type) {
+  b.label = label; if (look) b.look = look; if (type) b.realType = type;
+  realBodies.set(b.id, { label, look, type });
+  return b;
+}
 function bodyFromRow(a, o) {
   const f = a[o + 8];
+  const real = realBodies.get(a[o]);
   const b = makeBody(a[o + 2], a[o + 3], a[o + 4], a[o + 5], a[o + 1], {
     id: a[o], hue: a[o + 6], tint: a[o + 7] >= 0 ? unpackRGB(a[o + 7]) : null,
     bh: !!(f & 1), comet: !!(f & 2), debris: !!(f & 4), noTidal: !!(f & 8), mine: !!(f & 16), target: !!(f & 32),
+    label: real ? real.label : null,
   });
+  if (real && real.look) b.look = real.look;
+  if (real && real.type) b.realType = real.type;
   return b;
 }
 function restore(s) {
@@ -754,6 +833,7 @@ function pushUndo() {
 }
 function undo() {
   if (challenge && challenge.daily) { flashMessage('No undo in the daily puzzle. Retry starts it again.'); return; }
+  if (!challenge && roomGuest()) return;
   if (!undoStack.length) { flashMessage('Nothing to undo'); return; }
   commitScrub();
   restore(undoStack.pop());
@@ -781,7 +861,84 @@ function cometOrbit(sun, peri, apo, angle) {
   return makeBody(x, y, sun.vx - Math.sin(angle) * v, sun.vy + Math.cos(angle) * v, 0.08, { comet: true });
 }
 
+/* The real systems. Masses are in proportion to each other and so are the
+   orbits, scaled so the central body has the game's own masses (a star is
+   1000, so the Sun is; a planet in the middle is kept under 200 so it is not
+   drawn as a star). In the Solar System 1 AU is 250 units, which makes the
+   Earth's year exactly the game's year. Planets start at perihelion with
+   their real eccentricity, at a random point round the Sun. Bodies are drawn
+   bigger than they really are (a real Earth would be under a pixel), and the
+   Moon and Jupiter's moons are left out of the Solar System for the same
+   reason: at that scale they would sit inside their planets. */
+function realOrbit(host, a, e, angle, m, opts) {
+  const r = a * (1 - e);
+  const v = Math.sqrt(G * (host.m + m) * (1 + e) / r);
+  const x = host.x + Math.cos(angle) * r, y = host.y + Math.sin(angle) * r;
+  return makeBody(x, y, host.vx - Math.sin(angle) * v, host.vy + Math.cos(angle) * v, m, opts);
+}
+const REAL_SOLAR = [
+  // name, a (AU), e, mass (Suns), colour
+  ['Mercury', 0.387, 0.206, 1.66e-7, [176, 168, 158]],
+  ['Venus', 0.723, 0.007, 2.45e-6, [232, 204, 150]],
+  ['Earth', 1.0, 0.017, 3.0e-6, [92, 150, 232]],
+  ['Mars', 1.524, 0.093, 3.23e-7, [214, 112, 72]],
+  ['Jupiter', 5.203, 0.048, 9.55e-4, [222, 184, 142]],
+  ['Saturn', 9.537, 0.054, 2.86e-4, [232, 212, 160]],
+  ['Uranus', 19.19, 0.047, 4.37e-5, [164, 222, 232]],
+  ['Neptune', 30.07, 0.009, 5.15e-5, [92, 124, 232]],
+];
+const TRAPPIST = [
+  // name, a (AU), mass (Earths)
+  ['TRAPPIST-1b', 0.01154, 1.374], ['TRAPPIST-1c', 0.01580, 1.308], ['TRAPPIST-1d', 0.02227, 0.388],
+  ['TRAPPIST-1e', 0.02925, 0.692], ['TRAPPIST-1f', 0.03849, 1.039], ['TRAPPIST-1g', 0.04683, 1.321], ['TRAPPIST-1h', 0.06189, 0.326],
+];
+
 const SCENES = {
+  realsolar() {
+    const sun = nameReal(makeBody(0, 0, 0, 0, 1000), 'The Sun', null, 'Star');
+    const list = [sun];
+    for (const [name, a, e, m, tint] of REAL_SOLAR) {
+      const type = m > 4e-5 ? (m > 1e-4 ? 'Gas giant' : 'Ice giant') : 'Rocky planet';
+      list.push(nameReal(realOrbit(sun, a * 250, e, rand(0, Math.PI * 2), m * 1000, { tint, hue: 30, noTidal: true }), name, 'planet', type));
+    }
+    zeroMomentum(list);
+    return { list, radius: 420 };
+  },
+  earthmoon() {
+    // The Earth is 150 here; everything else is in proportion to it, sizes included.
+    const earth = nameReal(makeBody(0, 0, 0, 0, 150, { tint: [92, 150, 232], hue: 210 }), 'Earth', 'planet', 'Rocky planet');
+    const R = earth.r;
+    const moon = nameReal(realOrbit(earth, 60.3 * R, 0.055, rand(0, Math.PI * 2), 150 * 0.0123, { tint: [196, 196, 192], hue: 40, noTidal: true }), 'The Moon', 'planet', 'Moon');
+    // A geostationary satellite sits 6.6 Earth radii out.
+    const geo = nameReal(realOrbit(earth, 6.6 * R, 0, rand(0, Math.PI * 2), 0.0005, { tint: [230, 230, 240], hue: 0, noTidal: true }), 'A geostationary satellite', 'planet', 'Satellite');
+    const list = [earth, moon, geo];
+    zeroMomentum(list);
+    return { list, radius: 66 * R };
+  },
+  jupiter() {
+    const jup = nameReal(makeBody(0, 0, 0, 0, 150, { hue: 30 }), 'Jupiter', null, 'Gas giant');
+    const R = jup.r;
+    const list = [jup];
+    // Distances in Jupiter radii, masses as fractions of Jupiter's. Io, Europa
+    // and Ganymede go round in 1 : 2 : 4, the Laplace resonance.
+    for (const [name, d, mf, tint] of [['Io', 5.9, 4.7e-5, [236, 214, 120]], ['Europa', 9.4, 2.53e-5, [222, 206, 182]], ['Ganymede', 15.0, 7.8e-5, [170, 156, 140]], ['Callisto', 26.4, 5.7e-5, [120, 110, 100]]]) {
+      list.push(nameReal(realOrbit(jup, d * R, 0, rand(0, Math.PI * 2), 150 * mf, { tint, hue: 30, noTidal: true }), name, 'planet', 'Moon'));
+    }
+    zeroMomentum(list);
+    return { list, radius: 29 * R };
+  },
+  trappist() {
+    // A red dwarf a tenth the Sun's mass, with seven Earth-sized planets all
+    // closer in than Mercury is to the Sun, in a chain of resonances.
+    const star = nameReal(makeBody(0, 0, 0, 0, 1000, { hue: 10 }), 'TRAPPIST-1', null, 'Red dwarf star');
+    const list = [star];
+    const perEarth = 3.0e-6 / 0.0898 * 1000;
+    for (const [name, a, me] of TRAPPIST) {
+      list.push(nameReal(realOrbit(star, a / 0.01154 * 150, 0, rand(0, Math.PI * 2), me * perEarth, { tint: [206, 150, 120], hue: 20, noTidal: true }), name, 'planet', 'Rocky planet'));
+    }
+    zeroMomentum(list);
+    return { list, radius: 860 };
+  },
   solar() {
     const sun = makeBody(0, 0, 0, 0, 1000);
     const list = [sun];
@@ -965,13 +1122,14 @@ function setBodies(list, radius) {
 }
 function loadScene(name) {
   if (challenge) endChallenge(true);
+  remixSource = null;
   currentScene = name;
   const { list, radius } = SCENES[name]();
   setBodies(list, radius);
   markScene(name);
 }
 function markScene(name) {
-  document.querySelectorAll('#scenes .btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scene === name)));
+  document.querySelectorAll('#scenes .btn, #realScenes .btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.scene === name)));
 }
 
 /* ================= Starfield ================= */
@@ -1196,11 +1354,65 @@ function drawTrails() {
 }
 
 function displayColor(b) {
-  const c = b.color;
+  const c = b.look && b.tint ? b.tint : b.color;
   if (b.kind === 'comet') return c;
   if (b.heat > 0) return mix(c, [255, 96, 40], b.heat * 0.75);
   if (b.heat < 0 && b.kind !== 'comet') return mix(c, [215, 235, 255], -b.heat * 0.55);
   return c;
+}
+
+/* ================= Accretion discs =================
+   What falls into a black hole doesn't vanish quietly: it piles up in a disc,
+   heats up as it spirals in and shines. Here each black hole keeps a measure
+   of how much it has swallowed lately (its feed, which fades over a few
+   seconds of play), and the more it has, the wider and brighter the disc and
+   the faster its streaks turn. It is drawn only; nothing in the physics uses it. */
+const discFeed = new Map();   // black hole id -> recent mass swallowed
+function feedDisc(a, b) {
+  const hole = a.bh ? a : b.bh ? b : null;
+  if (!hole) return;
+  const other = hole === a ? b : a;
+  if (other.bh) return;
+  discFeed.set(hole.id, Math.min(60, (discFeed.get(hole.id) || 0) + Math.max(0.4, other.m)));
+}
+function fadeDiscs(dt) {
+  if (!discFeed.size) return;
+  const k = Math.exp(-dt / 5);
+  for (const [id, v] of discFeed) { if (v * k < 0.05) discFeed.delete(id); else discFeed.set(id, v * k); }
+}
+function drawAccretion(b, p, r) {
+  const feed = discFeed.get(b.id);
+  if (!feed) return;
+  const glow = Math.min(1, Math.sqrt(feed / 12));
+  const outer = r * (3.2 + 3.5 * glow);
+  const g = ctx.createRadialGradient(p.x, p.y, r * 1.05, p.x, p.y, outer);
+  g.addColorStop(0, `rgba(255,248,225,${0.75 * glow})`);
+  g.addColorStop(0.18, `rgba(255,190,110,${0.55 * glow})`);
+  g.addColorStop(0.55, `rgba(240,110,60,${0.22 * glow})`);
+  g.addColorStop(1, 'rgba(150,50,200,0)');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, outer, 0, Math.PI * 2); ctx.fill();
+  if (reduceMotion) return;
+  const spin = performance.now() / 1000 * (1.2 + 2 * glow);
+  ctx.lineWidth = Math.max(1, r * 0.18);
+  for (let k = 0; k < 5; k++) {
+    const rr = r * (1.5 + k * 0.55 * (1 + glow));
+    const a0 = spin * (2.2 / (1 + k * 0.6)) + k * 1.3;
+    ctx.strokeStyle = `rgba(255,${200 - k * 22},${140 - k * 18},${(0.5 - k * 0.07) * glow})`;
+    ctx.beginPath(); ctx.arc(p.x, p.y, rr, a0, a0 + 1.4 + glow); ctx.stroke();
+  }
+}
+
+/* Real bodies carry their names on the sky, small, beside them. */
+function drawRealNames() {
+  ctx.font = '600 11px ui-monospace, Consolas, monospace';
+  ctx.fillStyle = 'rgba(231,233,244,0.75)';
+  for (const b of bodies) {
+    if (!b.label) continue;
+    const p = toScreen(b.x, b.y);
+    if (p.x < -40 || p.y < -20 || p.x > W + 40 || p.y > H + 20) continue;
+    const r = Math.max(b.r * cam.zoom, 1.6);
+    ctx.fillText(b.label, p.x + r + 5, p.y - r - 2);
+  }
 }
 
 function drawCometTail(b, p, r) {
@@ -1244,6 +1456,7 @@ function drawBody(b) {
     core.addColorStop(0, '#ffffff'); core.addColorStop(0.55, rgba(c, 1)); core.addColorStop(1, rgba(c, 0.9));
     ctx.fillStyle = core; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
   } else if (b.kind === 'bh') {
+    drawAccretion(b, p, r);
     const disk = ctx.createRadialGradient(p.x, p.y, r * 0.9, p.x, p.y, r * 3);
     disk.addColorStop(0, 'rgba(255,200,130,0.9)'); disk.addColorStop(0.25, 'rgba(255,130,60,0.45)'); disk.addColorStop(1, 'rgba(160,60,255,0)');
     ctx.fillStyle = disk; ctx.beginPath(); ctx.arc(p.x, p.y, r * 3, 0, Math.PI * 2); ctx.fill();
@@ -1263,7 +1476,7 @@ function drawBody(b) {
       g.addColorStop(0.7, rgba(c, 1));
       g.addColorStop(1, rgba([c[0] * 0.45, c[1] * 0.45, c[2] * 0.5], 1));
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
-      if (b.kind === 'giant' && r > 6) {
+      if (b.kind === 'giant' && r > 6 && !b.look) {
         ctx.save(); ctx.clip();
         ctx.strokeStyle = rgba([c[0] * 0.7, c[1] * 0.6, c[2] * 0.5], 0.35); ctx.lineWidth = r * 0.16;
         for (const k of [-0.45, 0, 0.4]) { ctx.beginPath(); ctx.moveTo(p.x - r, p.y + k * r); ctx.lineTo(p.x + r, p.y + k * r + r * 0.08); ctx.stroke(); }
@@ -1393,7 +1606,7 @@ function drawEffects(dt) {
     e.t += dt;
     const p = toScreen(e.x, e.y);
     const k = e.t / 0.7;
-    const r = (e.r0 + 4 + 40 * e.size * k) * cam.zoom + 6 * k;
+    const r = Math.max(0, (e.r0 + 4 + 40 * e.size * k) * cam.zoom + 6 * k);
     ctx.strokeStyle = rgba(e.color, (1 - k) * 0.8);
     ctx.lineWidth = 2 * (1 - k) + 0.5;
     ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.stroke();
@@ -1516,14 +1729,22 @@ function drawLaunch() {
   throwLabel(tip, `v ${spd.toFixed(2)} · p ${fmt(t.m * spd)}${throwNote(L)}`);
 }
 function drawChallengeMarks() {
-  if (!challenge || !challenge.def.zone) return;
-  const z = challenge.def.zone;
-  const p = toScreen(z.x, z.y);
-  ctx.strokeStyle = 'rgba(127,224,168,0.45)'; ctx.lineWidth = 1.2; ctx.setLineDash([8, 6]);
-  ctx.beginPath(); ctx.arc(p.x, p.y, z.r * cam.zoom, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
-  ctx.font = '600 11px "JetBrains Mono", Consolas, monospace';
-  ctx.fillStyle = 'rgba(127,224,168,0.8)';
-  ctx.fillText(z.label, p.x - ctx.measureText(z.label).width / 2, p.y - z.r * cam.zoom - 8);
+  if (!challenge) return;
+  const d = challenge.def;
+  const ring = (x, y, r, label, alpha = 0.45, fill = false) => {
+    const p = toScreen(x, y);
+    if (fill) { ctx.fillStyle = 'rgba(127,224,168,0.08)'; ctx.beginPath(); ctx.arc(p.x, p.y, r * cam.zoom, 0, Math.PI * 2); ctx.fill(); }
+    ctx.strokeStyle = `rgba(127,224,168,${alpha})`; ctx.lineWidth = 1.2; ctx.setLineDash([8, 6]);
+    ctx.beginPath(); ctx.arc(p.x, p.y, r * cam.zoom, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    if (!label) return;
+    ctx.font = '600 11px "JetBrains Mono", Consolas, monospace';
+    ctx.fillStyle = 'rgba(127,224,168,0.8)';
+    ctx.fillText(label, p.x - ctx.measureText(label).width / 2, p.y - r * cam.zoom - 8);
+  };
+  if (d.zone) ring(d.zone.x, d.zone.y, d.zone.r, d.zone.label);
+  if (d.pad) ring(d.pad.x, d.pad.y, d.pad.r, d.pad.label, 0.8, true);
+  if (d.outer) ring(0, 0, d.outer, 'get a probe out past here');
+  if (d.band) { ring(0, 0, d.laneR + d.band, 'the lane'); ring(0, 0, d.laneR - d.band, ''); }
 }
 
 /* ================= Input ================= */
@@ -1641,6 +1862,11 @@ function launchParams() {
   const f = frameVelocity();
   const guide = orbitGuide(w.x, w.y, null, f, rvx, rvy);
   if (guide && guide.snapped) { rvx = guide.rvx; rvy = guide.rvy; }
+  const cap = challenge && challenge.def.maxSpeed;
+  if (cap) {
+    const sp = Math.hypot(rvx + f.vx, rvy + f.vy);
+    if (sp > cap) { const k = cap * 0.9999 / sp; rvx = (rvx + f.vx) * k - f.vx; rvy = (rvy + f.vy) * k - f.vy; }
+  }
   return { x: w.x, y: w.y, vx: rvx + f.vx, vy: rvy + f.vy, rvx, rvy, guide };
 }
 function addBody(b) {
@@ -1716,6 +1942,16 @@ function endPointer(e, cancelled) {
   if (!cancelled && gesture.type === 'launch') {
     const t = MASS_TYPES[massIdx];
     const w = toWorld(gesture.sx, gesture.sy);
+    tourDid('launch');
+    if (room && !room.host && !challenge) {
+      // A guest's throw goes to the host, whose sky it lands in; it shows up here with the next sky.
+      let L;
+      if (gesture.moved) L = launchParams();
+      else { const host = strongestPull(w.x, w.y); L = { x: w.x, y: w.y, ...(host ? circularVelocity(host, w.x, w.y) : frameVelocity()) }; }
+      sendRoomThrow(L.x, L.y, L.vx, L.vy, t);
+      gesture = null;
+      return;
+    }
     if (challenge && challenge.daily && challengeAllowsLaunch(w)) {
       // The daily puzzle: the throw is written down and made by daily.js.
       const L = gesture.moved ? launchParams() : { x: w.x, y: w.y, ...frameVelocity() };
@@ -1785,6 +2021,8 @@ function placeInOrbit() {
   if (challenge) { flashMessage('Placing orbits isn\'t allowed in challenges. Throw it instead.'); return; }
   const P = placeParams();
   if (!P.ok) { flashMessage('Too close: let go further out.'); return; }
+  tourDid('place');
+  if (room && !room.host) { sendRoomThrow(P.w.x, P.w.y, P.vx, P.vy, P.t); return; }
   pushUndo();
   const b = makeBody(P.w.x, P.w.y, P.vx, P.vy, P.t.m, { bh: P.t.bh, comet: P.t.comet, mine: true });
   b.born = simTime;
@@ -1951,7 +2189,7 @@ let doneSet = new Set();
 try { doneSet = new Set(JSON.parse(localStorage.getItem('pu-done') || '[]')); } catch (e) {}
 
 function startChallenge(idx) {
-  if (idx === 'daily') { startDaily(dailyInfo && !dailyInfo.offline ? dailyInfo.day : dailyDayKey()); return; }
+  if (idx === 'daily') { startDaily(todaysKey()); return; }
   closePanels();
   const def = CHALLENGES[idx];
   const prevMass = challenge ? challenge.prevMass : massIdx;
@@ -1973,11 +2211,16 @@ function startChallenge(idx) {
   updateChallengeMeta('');
 }
 function endChallenge(silent) {
+  if (challenge && challenge.mode === 'race' && challenge.state !== 'won') roomSay({ type: 'universe:giveup', key: challenge.def.day });
   if (challenge) massIdx = challenge.prevMass;
   challenge = null;
   $('challengeBar').hidden = true;
+  $('chShare').hidden = true;
   syncControls();
-  if (!silent) loadScene('solar');
+  if (!silent) {
+    if (roomPreRace) backToRoomSky();
+    else loadScene('solar');
+  }
 }
 function updateChallengeMeta(progress) {
   if (!challenge) return;
@@ -1994,6 +2237,7 @@ function challengeAllowsLaunch(w) {
   if (challenge.state === 'won' || challenge.state === 'lost') return false;
   if (challenge.counters.launches >= d.launches) { flashMessage(d.launches ? 'No throws left.' : 'This challenge has no throws. Change the course of what\'s there.'); return false; }
   if (d.zone && Math.hypot(w.x - d.zone.x, w.y - d.zone.y) < d.zone.r) { flashMessage('Throw from outside the dashed circle.'); return false; }
+  if (d.pad && Math.hypot(w.x - d.pad.x, w.y - d.pad.y) > d.pad.r) { flashMessage('Throw from inside the green pad.'); return false; }
   if (challenge.counters.launches === 0) challenge.launchAt = simTime;
   return true;
 }
@@ -2019,20 +2263,26 @@ async function fetchDaily() {
   } catch (e) { dailyInfo = { day: dailyDayKey(), board: [], signedIn: false, offline: true }; }
   return dailyInfo;
 }
-function startDaily(day) {
+const DAILY_VIEW = { moon: 480, bullseye: 600, rescue: 480, slingshot: 1050, star: 300, lane: 600 };
+const todaysKey = () => (dailyInfo && !dailyInfo.offline ? dailyInfo.day : dailyDayKey());
+const dayLabel = (key) => new Date(key + 'T12:00:00Z').toLocaleDateString([], { day: 'numeric', month: 'short', timeZone: 'UTC' });
+/** mode: 'today' (goes on the board), 'archive' (a past day, for practice) or 'race' (a shared room's race). */
+function startDaily(day, mode) {
+  if (!mode) mode = day === todaysKey() ? 'today' : DAILY_DATE_RE.test(day) ? 'archive' : 'race';
   closePanels();
   const p = dailyPuzzle(day);
   const prevMass = challenge ? challenge.prevMass : massIdx;
   const st = dailyStart(p);
-  challenge = { daily: true, def: p, st, actions: [], acc: 0, prevMass, counters: { launches: 0, edits: 0 }, state: 'ready' };
+  challenge = { daily: true, mode, def: p, st, actions: [], acc: 0, prevMass, counters: { launches: 0, edits: 0 }, state: 'ready' };
   currentScene = null; markScene('');
   // dailyStart has already built the universe; setBodies keeps it and resets the view.
   const list = bodies;
-  setBodies(list, p.kind === 'bullseye' ? 600 : 480);
+  setBodies(list, DAILY_VIEW[p.kind] || 480);
   if (p.mass !== undefined) massIdx = p.mass;
   paused = true;
   $('challengeBar').hidden = false;
-  $('chTitle').textContent = `Today's puzzle · ${p.title}`;
+  $('chShare').hidden = true;
+  $('chTitle').textContent = mode === 'race' ? `Race · ${p.title}` : mode === 'archive' ? `Puzzle for ${dayLabel(day)} · ${p.title}` : `Today's puzzle · ${p.title}`;
   $('chGoal').textContent = p.goal;
   $('chResult').hidden = true;
   $('chNext').hidden = true;
@@ -2064,6 +2314,61 @@ function dailyFrame(fdt) {
     if (performance.now() - t0 > STEP_BUDGET_MS) { ch.acc = Math.min(ch.acc, DAILY_TICK * 4); break; }
   }
 }
+/* ================= Streaks and sharing =================
+   This device remembers which daily puzzles it has solved (pu-daily: the
+   day, the moves and the ticks, and whether it was a past day played late),
+   so the streak and the share line work signed in or not. Signed in on
+   thievery.co.uk, the board's own count, which the server played back, is
+   shown alongside. */
+function readHistory() { try { const h = JSON.parse(localStorage.getItem('pu-daily') || '{}'); return h && typeof h === 'object' && !Array.isArray(h) ? h : {}; } catch (e) { return {}; } }
+function rememberSolve(day, moves, ticks, late) {
+  const h = readHistory();
+  const old = h[day];
+  if (old && !old.late && (old.moves < moves || (old.moves === moves && old.ticks <= ticks))) return;
+  h[day] = { moves, ticks, ...(late && !(old && !old.late) ? { late: true } : {}) };
+  // A year is plenty to work a streak out from.
+  const keys = Object.keys(h).sort();
+  while (keys.length > 400) delete h[keys.shift()];
+  try { localStorage.setItem('pu-daily', JSON.stringify(h)); } catch (e) {}
+}
+const dayNum = (key) => Math.floor(Date.parse(key + 'T00:00:00Z') / 86400000);
+const keyOf = (n) => new Date(n * 86400000).toISOString().slice(0, 10);
+function localStats() {
+  const h = readHistory();
+  const onTime = Object.keys(h).filter(k => !h[k].late && DAILY_DATE_RE.test(k)).map(dayNum).sort((a, b) => a - b);
+  let best = 0, run = 0, prev = null;
+  for (const n of onTime) { run = prev !== null && n === prev + 1 ? run + 1 : 1; best = Math.max(best, run); prev = n; }
+  const today = dayNum(todaysKey());
+  let streak = 0;
+  const set = new Set(onTime);
+  for (let n = set.has(today) ? today : today - 1; set.has(n); n--) streak++;
+  const all = Object.values(h);
+  const moves = all.reduce((t, r) => t + (r.moves || 0), 0);
+  return { streak, best, solved: all.length, average: all.length ? moves / all.length : 0 };
+}
+async function shareResult() {
+  if (!challenge || !challenge.daily || challenge.state !== 'won') return;
+  const p = challenge.def, st = challenge.st;
+  const moves = st.launches + st.edits;
+  const { streak } = localStats();
+  const link = location.origin + location.pathname + '?daily';
+  const lines = [
+    `Pocket Universe · ${challenge.mode === 'archive' ? `the ${dayLabel(p.day)} puzzle` : dayLabel(p.day)}`,
+    `${p.title}: solved in ${moves} move${moves === 1 ? '' : 's'}, ${(st.ticks * DAILY_TICK / YEAR).toFixed(2)} yr`,
+  ];
+  if (challenge.mode === 'today' && streak > 1) lines.push(`${streak}-day streak`);
+  lines.push(link);
+  const text = lines.join('\n');
+  try {
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ text }); return; }
+    await navigator.clipboard.writeText(text);
+    flashMessage('Copied. Paste it anywhere; it gives nothing away.');
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    window.prompt('Copy this:', text);
+  }
+}
+
 async function submitDaily() {
   const ch = challenge;
   const res = $('chResult');
@@ -2116,7 +2421,11 @@ function finishChallenge(win, why) {
     if (win) {
       const moves = challenge.st.launches + challenge.st.edits;
       res.textContent = `Solved with ${moves} move${moves === 1 ? '' : 's'}, in ${(challenge.st.ticks * DAILY_TICK / YEAR).toFixed(2)} years.`;
-      submitDaily();
+      if (challenge.mode === 'race') { sendRaceSolve(); return; }
+      rememberSolve(challenge.def.day, moves, challenge.st.ticks, challenge.mode === 'archive');
+      $('chShare').hidden = false;
+      if (challenge.mode === 'today') submitDaily();
+      else res.textContent += ' Past puzzles are for practice, so this one is not on a board.';
     }
     return;
   }
@@ -2139,8 +2448,12 @@ const r2 = (v, d) => { const k = 10 ** d; return Math.round(v * k) / k; };
 function universeData() {
   return {
     v: 1, t: r2(simTime, 2), z: r2(cam.zoom, 4), cx: Math.round(cam.x), cy: Math.round(cam.y),
-    b: bodies.map(b => [r2(b.m, 4), r2(b.x, 2), r2(b.y, 2), r2(b.vx, 4), r2(b.vy, 4), Math.round(b.hue), b.tint ? packRGB(b.tint) : -1,
-      (b.bh ? 1 : 0) | (b.comet ? 2 : 0) | (b.debris ? 4 : 0) | (b.noTidal ? 8 : 0)]),
+    b: bodies.map(b => {
+      const row = [r2(b.m, 4), r2(b.x, 2), r2(b.y, 2), r2(b.vx, 4), r2(b.vy, 4), Math.round(b.hue), b.tint ? packRGB(b.tint) : -1,
+        (b.bh ? 1 : 0) | (b.comet ? 2 : 0) | (b.debris ? 4 : 0) | (b.noTidal ? 8 : 0)];
+      if (b.label) row.push(b.label, b.look || '');
+      return row;
+    }),
   };
 }
 async function packCode(obj) {
@@ -2168,6 +2481,7 @@ async function unpackCode(code) {
   try { return JSON.parse(new TextDecoder().decode(bytes)); } catch (e) { throw new Error('The code is damaged or cut off.'); }
 }
 function applyUniverse(data) {
+  if (room && !room.host) throw new Error('In a shared room only the host can change the sky.');
   if (!data || data.v !== 1 || !Array.isArray(data.b)) throw new Error('That code is from an unknown version.');
   if (data.b.length > MAX_BODIES) throw new Error(`That universe has more than ${MAX_BODIES} bodies.`);
   const num = (v, lim) => { const n = Number(v); if (!Number.isFinite(n) || Math.abs(n) > lim) throw new Error('The code contains invalid numbers.'); return n; };
@@ -2176,12 +2490,16 @@ function applyUniverse(data) {
     const m = num(row[0], 1e6); if (m <= 0) throw new Error('The code contains a body with no mass.');
     const f = num(row[7], 255) | 0;
     const tint = num(row[6], 0xffffff);
-    return makeBody(num(row[1], 1e7), num(row[2], 1e7), num(row[3], 1e4), num(row[4], 1e4), m, {
+    const b = makeBody(num(row[1], 1e7), num(row[2], 1e7), num(row[3], 1e4), num(row[4], 1e4), m, {
       hue: num(row[5], 1e4), tint: tint >= 0 ? unpackRGB(tint) : null,
       bh: !!(f & 1), comet: !!(f & 2), debris: !!(f & 4), noTidal: !!(f & 8),
     });
+    // A name, if it has one, is plain text and short.
+    if (typeof row[8] === 'string' && row[8].trim()) nameReal(b, row[8].replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 40), row[9] === 'planet' ? 'planet' : null);
+    return b;
   });
   if (challenge) endChallenge(true);
+  remixSource = null;
   pushUndo();
   const keepUndo = undoStack;
   setBodies(list, 500);
@@ -2265,6 +2583,35 @@ function renderDaily() {
   else if (!info.signedIn) note.textContent = 'Sign in on thievery.co.uk to go on the board. Your first solve of the day counts.';
   else note.textContent = info.played ? 'You\'re on today\'s board. Play again for fun; only your first solve counts.' : 'Your first solve of the day goes on the board.';
   box.appendChild(note);
+  // Streak and stats: the server's when signed in, this device's otherwise.
+  const me = info && info.me ? info.me : localStats();
+  if (me.solved) {
+    const stats = document.createElement('div'); stats.className = 'daily-stats';
+    const bit = (label, value) => { const sp = document.createElement('span'); sp.append(label + ' '); const v = document.createElement('b'); v.textContent = value; sp.appendChild(v); stats.appendChild(sp); };
+    bit('Streak', `${me.streak} day${me.streak === 1 ? '' : 's'}`);
+    bit('Best', String(me.best));
+    bit('Solved', String(me.solved));
+    bit('Moves on average', me.average.toFixed(1));
+    if (me.races) bit('Races won', `${me.raceWins} of ${me.races}`);
+    box.appendChild(stats);
+  }
+  // Past puzzles, from the first there was to yesterday. Practice only.
+  const firstN = dayNum(DAILY_FIRST), todayN = dayNum(day);
+  if (todayN > firstN) {
+    const arch = document.createElement('div'); arch.className = 'daily-archive';
+    const lab = document.createElement('label'); lab.textContent = 'Past puzzles'; lab.htmlFor = 'archivePick';
+    const sel = document.createElement('select'); sel.id = 'archivePick';
+    const hist = readHistory();
+    for (let n = todayN - 1; n >= firstN && n > todayN - 120; n--) {
+      const k = keyOf(n), o = document.createElement('option');
+      o.value = k; o.textContent = `${dayLabel(k)} · ${dailyPuzzle(k).title}${hist[k] ? ' · solved' : ''}`;
+      sel.appendChild(o);
+    }
+    const play = document.createElement('button'); play.className = 'btn outline'; play.textContent = 'Play it';
+    play.addEventListener('click', () => startDaily(sel.value, 'archive'));
+    arch.append(lab, sel, play);
+    box.appendChild(arch);
+  }
   const rows = (info && info.board) || [];
   if (rows.length) {
     const ol = document.createElement('ol'); ol.className = 'daily-board';
@@ -2331,7 +2678,7 @@ function syncControls() {
   $('soundBtn').setAttribute('aria-pressed', String(audio.on));
   const locked = challenge && challenge.def.mass !== undefined;
   document.querySelectorAll('#masses .btn').forEach((b, i) => { b.setAttribute('aria-pressed', String(i === massIdx)); b.disabled = !!locked && i !== massIdx; });
-  $('massReadout').textContent = `· mass ${MASS_TYPES[massIdx].m}`;
+  $('massReadout').textContent = `· mass ${(challenge && challenge.def.throwM) || MASS_TYPES[massIdx].m}`;
   $('removeBtn').disabled = !!challenge;
 }
 
@@ -2345,7 +2692,10 @@ MASS_TYPES.forEach((t, i) => {
   btn.addEventListener('click', () => { massIdx = i; syncControls(); });
   $('masses').appendChild(btn);
 });
-document.querySelectorAll('#scenes .btn').forEach(b => b.addEventListener('click', () => { pushUndo(); const u = undoStack; loadScene(b.dataset.scene); undoStack = u; }));
+document.querySelectorAll('#scenes .btn, #realScenes .btn').forEach(b => b.addEventListener('click', () => {
+  if (roomGuest()) return;
+  pushUndo(); const u = undoStack; loadScene(b.dataset.scene); undoStack = u;
+}));
 function togglePlay() {
   if (challenge && challenge.state === 'ready') { startRunning(); return; }
   if (challenge && (challenge.state === 'won' || challenge.state === 'lost')) return;
@@ -2368,6 +2718,7 @@ $('soundBtn').addEventListener('click', () => { setSound(!audio.on); syncControl
    daily.js itself, the same way the server will make it. `change` alters the
    velocity and returns false if it could not. */
 function changeCourse(b, change) {
+  if (!challenge && roomGuest()) return false;
   if (!b || !challengeAllowsEdit(b)) return false;
   pushUndo();
   const ovx = b.vx, ovy = b.vy;
@@ -2406,7 +2757,7 @@ $('infoMore').addEventListener('click', () => {
 });
 $('followBtn').addEventListener('click', () => { if (!selected) return; cam.follow = cam.follow === selected ? null : selected; });
 $('removeBtn').addEventListener('click', () => {
-  if (!selected || challenge) return;
+  if (!selected || challenge || roomGuest()) return;
   pushUndo();
   bodies = bodies.filter(b => b !== selected);
   if (cam.follow === selected) cam.follow = null;
@@ -2442,62 +2793,123 @@ async function loadGallery(more = false) {
     galleryItems = more ? galleryItems.concat(page.items) : page.items;
     galleryTotal = page.total;
     galleryMeta = { signedIn: page.signedIn, admin: page.admin };
+    if (!more) galleryFeatured = page.featured || null;
     setMsg('galleryMsg', galleryItems.length ? '' : 'Nothing has been published yet. Publish yours from Save & share.', false);
   } catch (e) {
-    galleryItems = []; galleryTotal = 0;
+    galleryItems = []; galleryTotal = 0; galleryFeatured = null;
     setMsg('galleryMsg', e.status ? e.message : 'The gallery is on thievery.co.uk.', !!e.status);
   }
   renderGallery();
 }
-function renderGallery() {
-  const ul = $('galleryList');
-  ul.textContent = '';
-  $('galNew').setAttribute('aria-pressed', String(gallerySort === 'new'));
-  $('galTop').setAttribute('aria-pressed', String(gallerySort === 'top'));
-  for (const it of galleryItems) {
-    const li = document.createElement('li');
-    const name = document.createElement('span'); name.className = 'name';
-    const b = document.createElement('b'); b.textContent = it.name;
-    const meta = document.createElement('span');
-    meta.textContent = `by ${it.author} · ${it.bodies} bodies · ${new Date(it.at).toLocaleDateString([], { dateStyle: 'medium' })}${it.reports ? ` · reported ${it.reports}×` : ''}`;
-    name.append(b, meta);
-    li.appendChild(name);
-    const btn = (label, fn, cls = 'btn outline') => { const x = document.createElement('button'); x.className = cls; x.textContent = label; x.addEventListener('click', () => fn(x)); li.appendChild(x); return x; };
-    btn('Load', async () => {
-      try { const e = await galleryCall('/' + encodeURIComponent(it.id)); applyUniverse(await unpackCode(e.code)); closePanels(); flashMessage(`Loaded “${e.name}”`); }
-      catch (err) { setMsg('galleryMsg', err.message, true); }
-    }, 'btn primary');
-    const likeBtn = btn(`${it.liked ? '♥' : '♡'} ${it.likes}`, async (x) => {
-      if (!galleryMeta.signedIn) { setMsg('galleryMsg', 'Sign in on thievery.co.uk to like a universe.', true); return; }
-      try { const r = await galleryCall(`/${encodeURIComponent(it.id)}/like`, { method: 'POST', body: '{}' }); it.likes = r.likes; it.liked = r.liked; x.textContent = `${it.liked ? '♥' : '♡'} ${it.likes}`; x.setAttribute('aria-pressed', String(it.liked)); }
+/* A preview, drawn from the sketch the server keeps: the biggest bodies, in a
+   0-100 box around the centre of mass. */
+function drawSketch(cv, sketch) {
+  const w = 96, h = 64, k = window.devicePixelRatio || 1;
+  cv.width = w * k; cv.height = h * k;
+  const c = cv.getContext('2d');
+  c.setTransform(k, 0, 0, k, 0, 0);
+  c.fillStyle = '#05060d'; c.fillRect(0, 0, w, h);
+  const side = h - 6, ox = (w - side) / 2, oy = 3;
+  for (const [x, y, size, hue, kind] of sketch || []) {
+    const px = ox + x / 100 * side, py = oy + y / 100 * side, r = Math.max(0.8, size * 0.7);
+    if (px < -4 || py < -4 || px > w + 4 || py > h + 4) continue;
+    if (kind === 1) {
+      const g = c.createRadialGradient(px, py, 0, px, py, r * 3);
+      g.addColorStop(0, 'rgba(255,240,200,1)'); g.addColorStop(0.35, 'rgba(255,180,90,0.7)'); g.addColorStop(1, 'rgba(255,180,90,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(px, py, r * 3, 0, Math.PI * 2); c.fill();
+    } else if (kind === 2) {
+      c.fillStyle = '#000'; c.strokeStyle = 'rgba(255,150,70,0.9)'; c.lineWidth = 1;
+      c.beginPath(); c.arc(px, py, Math.max(r, 2), 0, Math.PI * 2); c.fill(); c.stroke();
+    } else {
+      c.fillStyle = `hsl(${hue},60%,64%)`;
+      c.beginPath(); c.arc(px, py, r, 0, Math.PI * 2); c.fill();
+    }
+  }
+}
+let remixSource = null;     // the gallery entry this universe was loaded from, for credit when it is republished
+let featuredId = null;
+function galleryRow(it, featured) {
+  const li = document.createElement('li');
+  if (featured) li.className = 'featured';
+  const cv = document.createElement('canvas'); cv.className = 'sketch'; cv.setAttribute('aria-hidden', 'true');
+  drawSketch(cv, it.sketch);
+  li.appendChild(cv);
+  const name = document.createElement('span'); name.className = 'name';
+  if (featured) { const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = 'Universe of the week'; name.appendChild(tag); }
+  const b = document.createElement('b'); b.textContent = it.name;
+  const meta = document.createElement('span');
+  meta.textContent = `by ${it.author} · ${it.bodies} bodies · ${new Date(it.at).toLocaleDateString([], { dateStyle: 'medium' })}${it.remixes ? ` · remixed ${it.remixes}×` : ''}${it.reports ? ` · reported ${it.reports}×` : ''}`;
+  name.append(b, meta);
+  if (it.remix) {
+    const credit = document.createElement('span'); credit.className = 'credit';
+    credit.textContent = `A remix of “${it.remix.name}” by ${it.remix.author}${it.remix.here ? '' : ' (no longer in the gallery)'}`;
+    name.appendChild(credit);
+  }
+  li.appendChild(name);
+  const btn = (label, fn, cls = 'btn outline') => { const x = document.createElement('button'); x.className = cls; x.textContent = label; x.addEventListener('click', () => fn(x)); li.appendChild(x); return x; };
+  const load = async (remix) => {
+    try {
+      const e = await galleryCall('/' + encodeURIComponent(it.id));
+      applyUniverse(await unpackCode(e.code));
+      remixSource = { id: it.id, name: it.name, author: it.author };
+      closePanels();
+      flashMessage(remix ? `Loaded “${e.name}”. Change it, then publish it from Save & share: it will be credited as a remix.` : `Loaded “${e.name}”`);
+    } catch (err) { setMsg('galleryMsg', err.message, true); }
+  };
+  btn('Load', () => load(false), 'btn primary');
+  btn('Remix', () => load(true));
+  const likeBtn = btn(`${it.liked ? '♥' : '♡'} ${it.likes}`, async (x) => {
+    if (!galleryMeta.signedIn) { setMsg('galleryMsg', 'Sign in on thievery.co.uk to like a universe.', true); return; }
+    try { const r = await galleryCall(`/${encodeURIComponent(it.id)}/like`, { method: 'POST', body: '{}' }); it.likes = r.likes; it.liked = r.liked; x.textContent = `${it.liked ? '♥' : '♡'} ${it.likes}`; x.setAttribute('aria-pressed', String(it.liked)); }
+    catch (err) { setMsg('galleryMsg', err.message, true); }
+  });
+  likeBtn.setAttribute('aria-label', `Like (${it.likes})`);
+  likeBtn.setAttribute('aria-pressed', String(it.liked));
+  if (galleryMeta.admin) {
+    btn(it.id === featuredId ? 'Unfeature' : 'Feature', async () => {
+      try { const r = await galleryCall(`/${encodeURIComponent(it.id)}/feature`, { method: 'POST', body: '{}' }); setMsg('galleryMsg', r.featured ? 'Featured at the top of the gallery.' : 'No longer featured.', false); loadGallery(); }
       catch (err) { setMsg('galleryMsg', err.message, true); }
     });
-    likeBtn.setAttribute('aria-label', `Like (${it.likes})`);
-    likeBtn.setAttribute('aria-pressed', String(it.liked));
-    if (it.mine || galleryMeta.admin) {
-      btn('Remove', async (x) => {
-        if (!x.dataset.armed) { x.dataset.armed = '1'; x.textContent = 'Really remove?'; setTimeout(() => { if (x.isConnected) { delete x.dataset.armed; x.textContent = 'Remove'; } }, 3000); return; }
-        try { await galleryCall('/' + encodeURIComponent(it.id), { method: 'DELETE' }); galleryItems = galleryItems.filter(g => g !== it); renderGallery(); setMsg('galleryMsg', 'Removed from the gallery.', false); }
-        catch (err) { setMsg('galleryMsg', err.message, true); }
-      });
-    }
-    if (galleryMeta.admin && it.reports) {
-      btn('Keep', async () => {
-        try { await galleryCall(`/${encodeURIComponent(it.id)}/keep`, { method: 'POST', body: '{}' }); it.reports = 0; renderGallery(); }
-        catch (err) { setMsg('galleryMsg', err.message, true); }
-      });
-    }
-    if (!it.mine && galleryMeta.signedIn) {
-      btn('Report', async (x) => {
-        try { await galleryCall(`/${encodeURIComponent(it.id)}/report`, { method: 'POST', body: '{}' }); x.textContent = 'Reported'; x.disabled = true; }
-        catch (err) { setMsg('galleryMsg', err.message, true); }
-      });
-    }
-    ul.appendChild(li);
   }
+  if (it.mine || galleryMeta.admin) {
+    btn('Remove', async (x) => {
+      if (!x.dataset.armed) { x.dataset.armed = '1'; x.textContent = 'Really remove?'; setTimeout(() => { if (x.isConnected) { delete x.dataset.armed; x.textContent = 'Remove'; } }, 3000); return; }
+      try { await galleryCall('/' + encodeURIComponent(it.id), { method: 'DELETE' }); setMsg('galleryMsg', 'Removed from the gallery.', false); loadGallery(); }
+      catch (err) { setMsg('galleryMsg', err.message, true); }
+    });
+  }
+  if (galleryMeta.admin && it.reports) {
+    btn('Keep', async () => {
+      try { await galleryCall(`/${encodeURIComponent(it.id)}/keep`, { method: 'POST', body: '{}' }); it.reports = 0; renderGallery(); }
+      catch (err) { setMsg('galleryMsg', err.message, true); }
+    });
+  }
+  if (!it.mine && galleryMeta.signedIn) {
+    btn('Report', async (x) => {
+      try { await galleryCall(`/${encodeURIComponent(it.id)}/report`, { method: 'POST', body: '{}' }); x.textContent = 'Reported'; x.disabled = true; }
+      catch (err) { setMsg('galleryMsg', err.message, true); }
+    });
+  }
+  return li;
+}
+let galleryFeatured = null;
+function renderGallery() {
+  const ul = $('galleryList'), top = $('galFeatured');
+  ul.textContent = ''; top.textContent = '';
+  $('galNew').setAttribute('aria-pressed', String(gallerySort === 'new'));
+  $('galTop').setAttribute('aria-pressed', String(gallerySort === 'top'));
+  featuredId = galleryFeatured ? galleryFeatured.id : null;
+  if (galleryFeatured) top.appendChild(galleryRow(galleryFeatured, true));
+  top.hidden = !galleryFeatured;
+  for (const it of galleryItems) ul.appendChild(galleryRow(it, false));
   $('galMore').hidden = galleryItems.length >= galleryTotal;
 }
 $('galleryBtn').addEventListener('click', () => { showPanel('galleryPanel'); loadGallery(); });
+function syncRemixLine() {
+  $('remixLine').hidden = !remixSource;
+  if (remixSource) $('remixText').textContent = `Credit it as a remix of “${remixSource.name}” by ${remixSource.author}`;
+}
+$('libraryBtn').addEventListener('click', syncRemixLine);
 $('galNew').addEventListener('click', () => { gallerySort = 'new'; loadGallery(); });
 $('galTop').addEventListener('click', () => { gallerySort = 'top'; loadGallery(); });
 $('galMore').addEventListener('click', () => loadGallery(true));
@@ -2509,8 +2921,10 @@ $('publishForm').addEventListener('submit', async (e) => {
   setMsg('publishMsg', 'Publishing…', false);
   try {
     const code = await packCode(universeData());
-    await galleryCall('', { method: 'POST', body: JSON.stringify({ name, code }) });
+    const remixOf = remixSource && $('remixCheck').checked ? remixSource.id : undefined;
+    await galleryCall('', { method: 'POST', body: JSON.stringify({ name, code, remixOf }) });
     $('publishName').value = '';
+    remixSource = null; syncRemixLine();
     setMsg('publishMsg', `Published “${name}”. Find it under Gallery.`, false);
   } catch (err) {
     setMsg('publishMsg', err.status ? err.message : 'Publishing needs thievery.co.uk.', true);
@@ -2590,7 +3004,12 @@ $('loadCode').addEventListener('click', async () => {
   catch (e) { setMsg('loadMsg', e.message, true); }
 });
 $('chPlay').addEventListener('click', () => { if (challenge && challenge.state === 'ready') startRunning(); });
-$('chRetry').addEventListener('click', () => { if (challenge) startChallenge(challenge.daily ? 'daily' : challenge.idx); });
+$('chRetry').addEventListener('click', () => {
+  if (!challenge) return;
+  if (challenge.daily) startDaily(challenge.def.day, challenge.mode);
+  else startChallenge(challenge.idx);
+});
+$('chShare').addEventListener('click', shareResult);
 $('chNext').addEventListener('click', () => { if (challenge) startChallenge(challenge.idx + 1); });
 $('chExit').addEventListener('click', () => endChallenge(false));
 
@@ -2679,7 +3098,7 @@ function updateHud() {
     const dc = displayColor(b);
     $('infoSwatch').style.background = b.kind === 'bh' ? '#000' : `rgb(${dc.map(v => v | 0).join(',')})`;
     $('infoSwatch').style.boxShadow = b.kind === 'bh' ? '0 0 0 2px rgb(255,150,70)' : 'none';
-    $('infoKind').textContent = b.debris ? `Fragment (${KIND_NAMES[b.kind].toLowerCase()})` : KIND_NAMES[b.kind];
+    $('infoKind').textContent = b.debris ? `Fragment (${KIND_NAMES[b.kind].toLowerCase()})` : (b.realType && b.label ? b.realType : KIND_NAMES[b.kind]);
     $('infoMass').textContent = b.m >= 100 ? b.m.toFixed(0) : b.m.toFixed(2);
     const f = frameFor(b);
     const spd = Math.hypot(b.vx - f.vx, b.vy - f.vy);
@@ -2765,7 +3184,11 @@ function applyWorkerResult(r) {
       case 'impact': playImpact(ev[1], ev[2], ev[3], toScreen(ev[4], ev[5]).x, ev[6], ev[7]); break;
       case 'effect': effects.push({ x: ev[1], y: ev[2], r0: ev[3], t: 0, color: ev[4], size: ev[5] }); break;
       case 'flash': flashMessage(ev[1]); break;
-      case 'merging': if (challenge && before.get(ev[1]) && before.get(ev[2])) challengeMerge(before.get(ev[1]), before.get(ev[2])); break;
+      case 'merging': {
+        const a = before.get(ev[1]), b = before.get(ev[2]);
+        if (a && b) { feedDisc(a, b); if (challenge) challengeMerge(a, b); }
+        break;
+      }
       case 'shredded': if (challenge && before.get(ev[1])) challengeShred(before.get(ev[1])); break;
       case 'replaced': replaced.push([ev[1], ev[2]]); break;
     }
@@ -2850,6 +3273,316 @@ function workerFrame(fdt) {
   }
 }
 
+/* ================= Shared rooms =================
+   On thievery.co.uk, members can share one sky. A room has a four-letter
+   code; the host's page runs the physics as usual and sends the sky over a
+   few times a second (PR1: plus the bodies, deflated); everybody else's page
+   shows the latest one, keeps it moving in between, and sends throws to the
+   host rather than making them itself. Only the host changes anything else.
+   The host can start a race: everybody plays the same puzzle (daily.js,
+   dealt from a key the server made up), and the server plays each solve back
+   before it counts. Fewest moves wins, then the least time. */
+const SKY_EVERY = 300;
+let roomWs = null, room = null, roomPreRace = null, roomSkyBusy = false, roomTooBig = false, roomWanted = null;
+const roomGhosts = [];
+function roomSay(obj) { if (roomWs && roomWs.readyState === 1) roomWs.send(JSON.stringify(obj)); }
+function roomGuest() {
+  if (!room || room.host) return false;
+  flashMessage('In a shared room only the host changes the sky. Throwing is fine.');
+  return true;
+}
+function roomConnect() {
+  return new Promise((resolve, reject) => {
+    if (roomWs && roomWs.readyState === 1) { resolve(); return; }
+    if (!location.protocol.startsWith('http')) { reject(new Error('Shared rooms are on thievery.co.uk.')); return; }
+    let ws;
+    try { ws = new WebSocket(`${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}`); }
+    catch (e) { reject(new Error('Shared rooms are on thievery.co.uk.')); return; }
+    roomWs = ws;
+    ws.addEventListener('open', () => resolve(), { once: true });
+    ws.addEventListener('error', () => reject(new Error('Shared rooms are on thievery.co.uk, and it could not be reached.')), { once: true });
+    ws.addEventListener('message', (ev) => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } roomMessage(m); });
+    ws.addEventListener('close', () => {
+      if (roomWs !== ws) return;
+      roomWs = null;
+      if (room) { room = null; roomPreRace = null; syncRoom(); flashMessage('The connection to the room was lost.'); }
+    });
+  });
+}
+async function joinRoom(code) {
+  roomWanted = code ? String(code).toUpperCase() : null;
+  try {
+    await roomConnect();
+    roomSay(code ? { type: 'universe:join', code: roomWanted } : { type: 'universe:create' });
+  } catch (e) { showPanel('roomPanel'); renderRoom(); setMsg('roomMsg', e.message, true); }
+}
+function leaveRoom() {
+  roomSay({ type: 'universe:leave' });
+  room = null; roomPreRace = null;
+  syncRoom();
+}
+function roomMessage(m) {
+  switch (m.type) {
+    case 'universe:room': {
+      const was = room;
+      room = m;
+      if (was && !was.host && m.host) flashMessage('You\'re the host now: the sky runs on your device.');
+      if (!was) {
+        flashMessage(m.host ? `Room ${m.code} is open. Share the code.` : `Joined room ${m.code}.`);
+        if (bootParams.get('room')) history.replaceState(null, '', location.pathname);
+      }
+      syncRoom();
+      break;
+    }
+    case 'universe:sky':
+      if (room && (!room.host || m.take) && !challenge) applyRoomSky(m.code).catch(() => {});
+      break;
+    case 'universe:throw':
+      if (room && room.host) hostCatch(m);
+      break;
+    case 'universe:race':
+      if (!room) break;
+      if (challenge && challenge.mode === 'race' && challenge.def.day === m.key) break;
+      if (room.host && !roomPreRace) roomPreRace = { snap: snapshot(), scene: currentScene };
+      startDaily(m.key, 'race');
+      flashMessage('A race! Everybody has the same puzzle. Fewest moves wins.');
+      break;
+    case 'universe:error':
+      setMsg('roomMsg', m.message, true);
+      flashMessage(m.message);
+      break;
+    case 'universe:superseded':
+      room = null; roomPreRace = null; syncRoom();
+      flashMessage('This room is open in another tab now.');
+      break;
+  }
+}
+/* The sky, packed: the clock, the speed, paused or not, and every body as
+   [id, mass, x, y, vx, vy, hue, tint, flags, name?, look?]. A big sky (a
+   galaxy) is sent coarse (whole units, hundredths, two figures of mass, and
+   colours in sixteen steps a channel) so it fits in one
+   message; the next sky corrects any drift a third of a second later. */
+async function packSky(coarse = false) {
+  const [dx, dv] = coarse ? [0, 2] : [2, 4];
+  const rows = bodies.map(b => {
+    const hue = coarse ? Math.round(b.hue / 10) * 10 : Math.round(b.hue);
+    const tint = !b.tint ? -1 : coarse ? packRGB(b.tint.map(c => Math.min(255, (c & 0xf0) | 8))) : packRGB(b.tint);
+    const row = [b.id, Number(b.m.toPrecision(coarse ? 2 : 6)), r2(b.x, dx), r2(b.y, dx), r2(b.vx, dv), r2(b.vy, dv), hue, tint, flagsOf(b)];
+    if (b.label) row.push(b.label, b.look || '');
+    return row;
+  });
+  const json = JSON.stringify({ t: r2(simTime, 3), s: speedIdx, p: paused ? 1 : 0, n: nextId, b: rows });
+  const stream = new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+  return 'PR1:' + b64(new Uint8Array(await new Response(stream).arrayBuffer()));
+}
+async function applyRoomSky(code) {
+  const m = /^PR1:([A-Za-z0-9_-]+)$/.exec(code);
+  if (!m || !('DecompressionStream' in window)) return;
+  const stream = new Blob([unb64(m[1])]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  const d = JSON.parse(new TextDecoder().decode(new Uint8Array(await new Response(stream).arrayBuffer())));
+  if (!d || !Array.isArray(d.b) || d.b.length > MAX_BODIES || !room || challenge) return;
+  const num = (v, lim) => (typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= lim ? v : 0);
+  const before = new Map(bodies.map(b => [b.id, b]));
+  const next = [];
+  for (const r of d.b) {
+    if (!Array.isArray(r) || r.length < 9) continue;
+    const id = num(r[0], 1e9), mass = num(r[1], 1e6), f = num(r[8], 255) | 0;
+    if (mass <= 0) continue;
+    let b = before.get(id);
+    if (!b) {
+      b = makeBody(num(r[2], 1e7), num(r[3], 1e7), num(r[4], 1e4), num(r[5], 1e4), mass, {
+        id, hue: num(r[6], 1e4), tint: r[7] >= 0 ? unpackRGB(num(r[7], 0xffffff)) : null,
+        bh: !!(f & 1), comet: !!(f & 2), debris: !!(f & 4), noTidal: !!(f & 8), mine: !!(f & 16), target: !!(f & 32),
+      });
+      b.born = num(d.t, 1e9);
+    } else {
+      b.x = num(r[2], 1e7); b.y = num(r[3], 1e7); b.vx = num(r[4], 1e4); b.vy = num(r[5], 1e4);
+      if (b.m !== mass || flagsOf(b) !== f) {
+        b.m = mass; b.bh = !!(f & 1); b.comet = !!(f & 2); b.debris = !!(f & 4); b.noTidal = !!(f & 8); b.mine = !!(f & 16); b.target = !!(f & 32);
+        refresh(b);
+      }
+    }
+    if (typeof r[9] === 'string' && r[9] && !b.label) nameReal(b, r[9].replace(/[\u0000-\u001f]/g, ' ').slice(0, 40), r[10] === 'planet' ? 'planet' : null);
+    next.push(b);
+  }
+  bodies = next;
+  simTime = num(d.t, 1e9); nextId = Math.max(nextId, num(d.n, 1e9));
+  if (SPEEDS[d.s] !== undefined) speedIdx = d.s;
+  paused = !!d.p;
+  if (selected && !bodies.includes(selected)) selected = null;
+  if (cam.follow && !bodies.includes(cam.follow)) cam.follow = null;
+  effects = effects.filter(e => e.t < 1); spawnQueue = [];
+  computeAcc();
+  syncControls();
+}
+/* The host makes a guest's throw, as that guest's. */
+function hostCatch(m) {
+  const b = makeBody(m.x, m.y, m.vx, m.vy, m.m, { bh: !!m.bh, comet: !!m.comet, mine: true });
+  b.born = simTime;
+  addBody(b);
+  roomGhosts.push({ x: m.x, y: m.y, t: performance.now(), name: m.name });
+}
+function sendRoomThrow(x, y, vx, vy, t) {
+  roomSay({ type: 'universe:throw', x, y, vx, vy, m: t.m, bh: !!t.bh, comet: !!t.comet });
+  roomGhosts.push({ x, y, t: performance.now(), name: '' });
+}
+function drawRoomGhosts() {
+  if (!roomGhosts.length) return;
+  const now = performance.now();
+  while (roomGhosts.length && now - roomGhosts[0].t > 1200) roomGhosts.shift();
+  ctx.font = '600 11px ui-monospace, Consolas, monospace';
+  for (const g of roomGhosts) {
+    const k = 1 - (now - g.t) / 1200, p = toScreen(g.x, g.y);
+    ctx.strokeStyle = `rgba(157,184,255,${0.8 * k})`; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 6 + 14 * (1 - k), 0, Math.PI * 2); ctx.stroke();
+    if (g.name) { ctx.fillStyle = `rgba(157,184,255,${k})`; ctx.fillText(g.name, p.x + 10, p.y - 10); }
+  }
+}
+setInterval(async () => {
+  if (!room || !room.host || room.members.length < 2 || challenge || roomSkyBusy || !('CompressionStream' in window)) return;
+  roomSkyBusy = true;
+  try {
+    let code = await packSky();
+    if (code.length > 15000) code = await packSky(true);
+    if (code.length > 15000) {
+      if (!roomTooBig) flashMessage('This sky has too many bodies to share live. The others see it as it last fitted.');
+      roomTooBig = true;
+    } else { roomTooBig = false; roomSay({ type: 'universe:sky', code }); }
+  } catch (e) {}
+  roomSkyBusy = false;
+}, SKY_EVERY);
+function sendRaceSolve() {
+  const ch = challenge;
+  roomSay({ type: 'universe:finish', key: ch.def.day, actions: ch.actions });
+  $('chResult').textContent += ' Sent to be checked. Waiting for the others…';
+}
+function backToRoomSky() {
+  const pre = roomPreRace;
+  roomPreRace = null;
+  if (!pre) return;
+  restore(pre.snap);
+  currentScene = pre.scene; markScene(pre.scene || '');
+  paused = false; syncControls();
+}
+function syncRoom() {
+  const badge = $('roomBadge');
+  badge.hidden = !room;
+  if (room) badge.textContent = `Room ${room.code} · ${room.members.length}`;
+  if (openPanel === $('roomPanel')) renderRoom();
+}
+function renderRoom() {
+  const box = $('roomBody');
+  box.textContent = '';
+  const p = (text) => { const el = document.createElement('p'); el.textContent = text; box.appendChild(el); return el; };
+  const button = (label, fn, cls = 'btn outline') => { const x = document.createElement('button'); x.className = cls; x.textContent = label; x.addEventListener('click', fn); return x; };
+  const row = () => { const r = document.createElement('div'); r.className = 'row'; box.appendChild(r); return r; };
+  if (!room) {
+    p('Open a room and share its code: everybody in it throws into the same sky, live. The host can start a race on a puzzle, and the fewest moves wins. Rooms need a thievery.co.uk account.');
+    const r = row();
+    r.appendChild(button('Start a room', () => joinRoom(null), 'btn primary'));
+    const form = document.createElement('form'); form.className = 'room-join';
+    const input = document.createElement('input'); input.type = 'text'; input.maxLength = 4; input.placeholder = 'CODE'; input.setAttribute('aria-label', 'Room code'); input.autocomplete = 'off';
+    const go = document.createElement('button'); go.className = 'btn outline'; go.type = 'submit'; go.textContent = 'Join';
+    form.append(input, go);
+    form.addEventListener('submit', (e) => { e.preventDefault(); if (input.value.trim()) joinRoom(input.value.trim()); });
+    r.appendChild(form);
+    return;
+  }
+  const head = row();
+  const code = document.createElement('span'); code.className = 'room-code'; code.textContent = room.code;
+  head.appendChild(code);
+  head.appendChild(button('Copy link', async () => {
+    const link = `${location.origin}${location.pathname}?room=${room.code}`;
+    try { await navigator.clipboard.writeText(link); setMsg('roomMsg', 'Link copied.', false); } catch (e) { window.prompt('Copy this link:', link); }
+  }));
+  const ul = document.createElement('ul'); ul.className = 'room-people';
+  for (const m of room.members) {
+    const li = document.createElement('li'); li.textContent = m.name;
+    li.className = [m.host ? 'host' : '', m.you ? 'you' : ''].join(' ').trim();
+    ul.appendChild(li);
+  }
+  box.appendChild(ul);
+  p(room.host ? 'You\'re the host: the sky runs on your device, and everybody else\'s throws land in it. Load any scene and it is shared.' : 'The host\'s sky is shown here. Drag to throw into it.');
+  const r = room.race;
+  if (r) {
+    const h = document.createElement('h3'); h.textContent = r.settled ? 'Race result' : 'Race on'; box.appendChild(h);
+    const ol = document.createElement('ol'); ol.className = 'race-board';
+    const order = r.entries.slice().sort((a, b) => (a.status === 'solved' ? 0 : 1) - (b.status === 'solved' ? 0 : 1) || (a.moves || 0) - (b.moves || 0) || (a.ticks || 0) - (b.ticks || 0));
+    for (const e of order) {
+      const li = document.createElement('li');
+      li.className = [e.winner ? 'win' : '', e.you ? 'you' : ''].join(' ').trim();
+      li.textContent = `${e.name}: ${e.status === 'solved' ? `${e.moves} move${e.moves === 1 ? '' : 's'}, ${(e.ticks * DAILY_TICK / YEAR).toFixed(2)} yr` : e.status}${e.winner ? ' (winner)' : ''}`;
+      ol.appendChild(li);
+    }
+    box.appendChild(ol);
+    if (!r.settled) p(`Settled when everybody has finished, or at ${new Date(r.endsAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.`);
+  }
+  const act = row();
+  if (room.host && (!r || r.settled)) act.appendChild(button('Start a race', () => roomSay({ type: 'universe:race' }), 'btn primary'));
+  if (room.host && r && !r.settled) act.appendChild(button('End the race now', () => roomSay({ type: 'universe:endrace' })));
+  if (r && !r.settled && !(challenge && challenge.mode === 'race')) act.appendChild(button('Back to the race', () => startDaily(r.key, 'race')));
+  if (room.host && roomPreRace && (!challenge || challenge.mode !== 'race')) act.appendChild(button('Back to the sky', () => backToRoomSky()));
+  act.appendChild(button('Leave room', () => { leaveRoom(); renderRoom(); }));
+}
+$('roomBtn').addEventListener('click', () => { showPanel('roomPanel'); renderRoom(); setMsg('roomMsg', '', false); });
+$('roomBadge').addEventListener('click', () => { showPanel('roomPanel'); renderRoom(); });
+
+/* ================= A guided first visit =================
+   Six short steps over the real thing, not a video: two of them wait for the
+   player to do it (a throw, a placed moon) and move on by themselves. It runs
+   once, on a first visit that wasn't opened at a particular scene, puzzle or
+   room (pu-tour remembers it has been seen), and again from Tour. */
+const onSite = location.pathname.startsWith('/pocket-universe');
+const explainers = onSite ? '/how-it-works' : 'https://thievery.co.uk/how-it-works';
+const TOUR = [
+  { title: 'Welcome to Pocket Universe', text: 'Everything here moves by gravity alone, worked out as you watch. This takes a minute; skip it whenever you like.' },
+  { title: 'Throw something', text: 'Drag across empty space and let go. The arrow is the speed and direction. Try it now.', wait: 'launch' },
+  { title: 'Make an orbit', text: 'Press and hold on a planet or the Sun, then drag outward and let go: a moon drops into a round orbit around it.', wait: 'place' },
+  { title: 'The controls', text: 'Here you choose what you throw, change the speed, pause, and turn on trails, the gravity field or the habitable zone. Tap a body for its orbit and to change its course.', target: () => (window.innerWidth <= 640 ? '#openControls' : '#masses') },
+  { title: 'Puzzles, a gallery, and friends', text: 'Challenges has a new puzzle every day and past ones to catch up on. Gallery has universes other people made. Room shares one sky with friends.', target: () => (window.innerWidth <= 640 ? '#openControls' : '#challengesBtn') },
+  { title: 'Why does it do that?', html: `Orbits are ellipses, tides tear moons apart, and black holes make orbits swing round. <a href="${explainers}" target="_blank" rel="noopener">How it works</a> explains each one, with things to play with.` },
+];
+let tourAt = -1;
+function maybeStartTour() {
+  let seen = false;
+  try { seen = !!localStorage.getItem('pu-tour'); } catch (e) {}
+  if (!seen) startTour();
+}
+function startTour() { tourAt = 0; showTourStep(); }
+function endTour() {
+  tourAt = -1;
+  $('tour').hidden = true; $('tourRing').hidden = true;
+  try { localStorage.setItem('pu-tour', 'seen'); } catch (e) {}
+}
+function showTourStep() {
+  const step = TOUR[tourAt];
+  if (!step) { endTour(); return; }
+  $('tour').hidden = false;
+  $('tourTitle').textContent = step.title;
+  if (step.html) $('tourText').innerHTML = step.html; else $('tourText').textContent = step.text;
+  $('tourStep').textContent = `${tourAt + 1} of ${TOUR.length}`;
+  $('tourNext').textContent = tourAt === TOUR.length - 1 ? 'Done' : step.wait ? 'Skip this step' : 'Next';
+  placeTourRing(step);
+}
+function placeTourRing(step) {
+  const ring = $('tourRing');
+  const sel = step && step.target ? step.target() : null;
+  const el = sel ? document.querySelector(sel) : null;
+  const rect = el && el.getBoundingClientRect();
+  if (!rect || !rect.width) { ring.hidden = true; return; }
+  ring.hidden = false;
+  Object.assign(ring.style, { left: `${rect.left - 6}px`, top: `${rect.top - 6}px`, width: `${rect.width + 12}px`, height: `${rect.height + 12}px` });
+}
+function tourDid(what) {
+  if (tourAt < 0 || TOUR[tourAt].wait !== what) return;
+  tourAt++;
+  setTimeout(showTourStep, 500);
+}
+$('tourNext').addEventListener('click', () => { tourAt++; showTourStep(); });
+$('tourSkip').addEventListener('click', endTour);
+$('tourBtn').addEventListener('click', () => { closeControlsIfNarrow(); startTour(); });
+window.addEventListener('resize', () => { if (tourAt >= 0) placeTourRing(TOUR[tourAt]); });
+
 /* ================= Main loop ================= */
 // Where each frame's time goes, smoothed over about a second; read it from the
 // console as __pu.perf when a scene feels slow. It only measures.
@@ -2857,7 +3590,7 @@ const perf = { frame: 0, phys: 0, steps: 0, draw: 0 };
 const ema = (k, v) => { perf[k] += (v - perf[k]) * 0.05; };
 let last = performance.now();
 function frame(now, manual) {
-  const fdt = Math.min(0.05, (now - last) / 1000);
+  const fdt = Math.max(0, Math.min(0.05, (now - last) / 1000));   // never backwards: a frame stamped early would draw negative sizes
   ema('frame', now - last);
   last = now;
   const tStart = performance.now();
@@ -2913,6 +3646,9 @@ function frame(now, manual) {
   drawOverlays();
   for (const b of bodies) if (b.kind !== 'star' && b.kind !== 'bh') drawBody(b);
   for (const b of bodies) if (b.kind === 'star' || b.kind === 'bh') drawBody(b);
+  drawRealNames();
+  drawRoomGhosts();
+  if (!paused) fadeDiscs(fdt);
   drawEffects(fdt);
   drawVelocityArrow();
   drawAim();
@@ -2943,10 +3679,16 @@ resize();
 if (window.ResizeObserver && document.querySelector('.site-bar')) new ResizeObserver(measureChrome).observe(document.querySelector('.site-bar'));
 window.addEventListener('load', measureChrome);
 // A link can open a particular scene (the How it works pages do): ?scene=trojans.
+// ?daily (the link a shared result carries) opens today's puzzle;
+// ?room=ABCD joins a shared room. A first visit with neither gets the tour.
+const bootParams = new URLSearchParams(location.search);
 {
-  const asked = new URLSearchParams(location.search).get('scene');
+  const asked = bootParams.get('scene');
   loadScene(asked && Object.prototype.hasOwnProperty.call(SCENES, asked) ? asked : 'solar');
 }
+if (bootParams.has('daily')) fetchDaily().then(() => startChallenge('daily'));
+else if (bootParams.get('room')) joinRoom(bootParams.get('room'));
+else if (!bootParams.get('scene')) maybeStartTour();
 syncControls();
 requestAnimationFrame(frame);
 window.__pu = {
@@ -2955,7 +3697,7 @@ window.__pu = {
   packCode, unpackCode, universeData, applyUniverse, startChallenge, get challenge() { return challenge; },
   orbitOf, orbitVerdict, updateHeat, perf,
   get usingWorker() { return !!physicsWorker; },
-  startDaily,
+  startDaily, localStats, readHistory, shareResult, get room() { return room; }, packSky, applyRoomSky, startTour, discFeed, SCENES,
   // One frame by hand, for measuring when the page is not being animated.
   tick(ms = 1000 / 60) { frame(last + ms, true); }, get simTime() { return simTime; }, CHALLENGES,
 };

@@ -6,7 +6,10 @@
 // solves it, sends the moves, and checks the board holds what the server's
 // own replay found, and that what the page cannot have done is refused. For
 // the gallery it publishes, browses, likes, reports and takes down, and checks
-// who may do which.
+// who may do which, and that previews, remixes and the featured entry are
+// right. For shared rooms it opens sockets as members would: the host's sky
+// and a guest's throw are relayed, a race is dealt, played and settled, and
+// somebody signed out is turned away.
 //
 //   npm run test:universe
 
@@ -18,6 +21,7 @@ import vm from 'node:vm';
 import zlib from 'node:zlib';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import WebSocket from 'ws';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'thievery-universe-'));
@@ -44,6 +48,7 @@ function startServer() {
 function visitor() {
   const jar = new Map();
   return {
+    cookie: () => [...jar].map(([k, v]) => `${k}=${v}`).join('; '),
     async call(url, { method = 'GET', body = null } = {}) {
       const headers = { Origin: `http://localhost:${PORT}` };
       if (body) headers['Content-Type'] = 'application/json';
@@ -81,37 +86,64 @@ function game() {
   return ctx;
 }
 
-/** A solve of the day's puzzle, made the way a player would: one move, chosen to work. */
-function solveToday(day) {
+/** Plays a list of moves through, as the page (and the server) would. */
+function playThrough(key, actions) {
+  const run = game();
+  run.__day = key; run.__actions = actions;
+  const runner = vm.runInContext('dailyRunner(__day, __actions)', run);
+  let result = null;
+  while (!result) result = runner.run(2000);
+  return result;
+}
+
+/** A solve of a puzzle (a day's, or a race's), made the way a player might: a
+ *  move or a few, chosen to work, trying another way if the first does not. */
+function solvePuzzle(key) {
   const ctx = game();
-  ctx.__day = day;
+  ctx.__day = key;
   vm.runInContext('__p = dailyPuzzle(__day); __st = dailyStart(__p);', ctx);
   const p = ctx.__p;
   const find = (expr) => vm.runInContext(expr, ctx);
-  let act;
+  const tries = [];
   if (p.kind === 'moon') {
     const g = find('bodies.find(b => b.target)');
     const a = 0.7, r = 25, v = Math.sqrt(g.m / r);
-    act = { tick: 0, kind: 'launch', x: g.x + Math.cos(a) * r, y: g.y + Math.sin(a) * r, vx: g.vx - Math.sin(a) * v, vy: g.vy + Math.cos(a) * v };
+    tries.push([{ tick: 0, kind: 'launch', x: g.x + Math.cos(a) * r, y: g.y + Math.sin(a) * r, vx: g.vx - Math.sin(a) * v, vy: g.vy + Math.cos(a) * v }]);
   } else if (p.kind === 'rescue') {
     const v = find('(() => { const t = bodies.find(b => b.target), s = bodies.find(b => b.m === 1000); return circularVelocity(s, t.x, t.y); })()');
-    act = { tick: 0, kind: 'set', id: find('bodies.find(b => b.target).id'), vx: v.vx, vy: v.vy };
-  } else {
+    tries.push([{ tick: 0, kind: 'set', id: find('bodies.find(b => b.target).id'), vx: v.vx, vy: v.vy }]);
+  } else if (p.kind === 'bullseye') {
     const t = find('bodies.find(b => b.target)');
     const ang = Math.atan2(t.y, t.x), x = Math.cos(ang) * 560, y = Math.sin(ang) * 560, sp = 14;
     let ax = t.x, ay = t.y;
     for (let k = 0; k < 3; k++) { const T = Math.hypot(ax - x, ay - y) / sp; ax = t.x + t.vx * T; ay = t.y + t.vy * T; }
     const d = Math.hypot(ax - x, ay - y);
-    act = { tick: 0, kind: 'launch', x, y, vx: (ax - x) / d * sp, vy: (ay - y) / d * sp };
+    tries.push([{ tick: 0, kind: 'launch', x, y, vx: (ax - x) / d * sp, vy: (ay - y) / d * sp }]);
+  } else if (p.kind === 'star') {
+    // Planets dropped from just outside the circle, one after another.
+    for (const n of [5, 6, 7, 8]) {
+      tries.push(Array.from({ length: n }, (_, i) => { const th = p.moonA + 2 + i * 1.3; return { tick: i * 300, kind: 'launch', x: Math.cos(th) * 275, y: Math.sin(th) * 275, vx: 0, vy: 0 }; }));
+    }
+  } else if (p.kind === 'lane') {
+    // Gas giants on round orbits just inside or outside the lane, spread round it.
+    const giant = (dr, off) => { const R = p.laneR + dr, th = p.laneA + off, v = Math.sqrt(1000 / R); return { tick: 0, kind: 'launch', x: Math.cos(th) * R, y: Math.sin(th) * R, vx: -Math.sin(th) * v, vy: Math.cos(th) * v }; };
+    for (const n of [2, 3, 4]) for (const dr of [-25, 25, -15, 15]) {
+      tries.push(Array.from({ length: n }, (_, i) => giant(i % 2 ? -dr : dr, p.laneArc / 2 + 0.5 + i * (Math.PI * 2 / n))));
+    }
+  } else if (p.kind === 'slingshot') {
+    // One probe from the middle of the pad, at the top speed, round the compass.
+    for (let a = 0; a < 360; a += 5) {
+      const th = a * Math.PI / 180;
+      tries.push([{ tick: 0, kind: 'launch', x: p.pad.x, y: p.pad.y, vx: Math.cos(th) * p.maxSpeed * 0.9999, vy: Math.sin(th) * p.maxSpeed * 0.9999 }]);
+    }
   }
-  // What the page would find, playing it through itself.
-  const run = game();
-  run.__day = day; run.__actions = [act];
-  const runner = vm.runInContext('dailyRunner(__day, __actions)', run);
-  let result = null;
-  while (!result) result = runner.run(1000);
-  return { kind: p.kind, actions: [act], result };
+  for (const actions of tries) {
+    const result = playThrough(key, actions);
+    if (result.ok && result.won) return { kind: p.kind, actions, result };
+  }
+  return { kind: p.kind, actions: tries[0] || [], result: { ok: false } };
 }
+const solveToday = solvePuzzle;
 
 /** A share code, made as the game makes one. */
 function codeFor(bodies, { compressed = true } = {}) {
@@ -120,6 +152,36 @@ function codeFor(bodies, { compressed = true } = {}) {
   return `PU${compressed ? 1 : 0}:` + bytes.toString('base64url');
 }
 const SMALL = [[1000, 0, 0, 0, 0, 30, -1, 0], [3, 250, 0, 0, 2, 205, -1, 0]];
+
+/** A socket as a member's page opens one, with what arrives kept in order. */
+function socket(who) {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(`ws://localhost:${PORT}`, { headers: who.cookie() ? { Cookie: who.cookie() } : {} });
+    const seen = [], waiting = [];
+    ws.on('message', (data) => {
+      const m = JSON.parse(String(data));
+      seen.push(m);
+      for (const w of waiting.slice()) if (w.type === m.type && seen.indexOf(m) >= w.from) { waiting.splice(waiting.indexOf(w), 1); w.resolve(m); }
+    });
+    let read = 0;
+    const api = {
+      seen,
+      say: (obj) => ws.send(JSON.stringify(obj)),
+      close: () => ws.close(),
+      // The next message of this type that has not been read yet.
+      next(type, ms = 20000) {
+        const i = seen.findIndex((m, k) => k >= read && m.type === type);
+        if (i >= 0) { read = i + 1; return Promise.resolve(seen[i]); }
+        return new Promise((res, rej) => {
+          const t = setTimeout(() => rej(new Error(`no ${type} arrived`)), ms);
+          waiting.push({ type, from: read, resolve: (m) => { clearTimeout(t); read = seen.indexOf(m) + 1; res(m); } });
+        });
+      },
+    };
+    ws.on('open', () => resolve(api));
+    ws.on('error', reject);
+  });
+}
 
 // ---------------------------------------------------------------------------
 
@@ -162,7 +224,9 @@ async function run() {
     // A move that is fine in itself but does not solve it: a throw (or change) that goes nowhere useful.
     const miss = solve.kind === 'rescue'
       ? [{ tick: 0, kind: 'set', id: solve.actions[0].id, vx: 0, vy: 0 }]
-      : [{ tick: 0, kind: 'launch', x: 900, y: 900, vx: 5, vy: 5 }];
+      : solve.kind === 'slingshot'
+        ? [{ tick: 0, kind: 'launch', x: solve.actions[0].x, y: solve.actions[0].y, vx: 0, vy: 0 }]
+        : [{ tick: 0, kind: 'launch', x: 1900, y: 1900, vx: 5, vy: 5 }];
     assert.equal((await alice.call('/api/site/universe/daily', { method: 'POST', body: { day: today, actions: miss } })).status, 400);
     assert.deepEqual(ok(await alice.call('/api/site/universe/daily'), 'daily').board, []);
   });
@@ -176,6 +240,15 @@ async function run() {
     assert.equal(r.board[0].you, true);
     assert.equal(r.played, true);
     assert.ok(!JSON.stringify(r).includes('"userId"'), 'an account id left the server');
+  });
+
+  await check('a counted solve starts a streak, and the stats say so', async () => {
+    const me = ok(await alice.call('/api/site/universe/daily'), 'daily').me;
+    assert.equal(me.solved, 1);
+    assert.equal(me.streak, 1);
+    assert.equal(me.best, 1);
+    assert.equal(me.average, solve.result.moves);
+    assert.equal(ok(await stranger.call('/api/site/universe/daily'), 'daily').me, undefined, 'a stranger has no stats');
   });
 
   await check('only the first solve of the day counts', async () => {
@@ -214,6 +287,37 @@ async function run() {
     assert.equal(twin.reports, undefined, 'report counts are for the admin');
     assert.ok(!JSON.stringify(list).includes('"code"') && !JSON.stringify(list).includes('userId'), 'the list should carry neither codes nor account ids');
     assert.equal(ok(await stranger.call(`/api/site/universe/gallery/${aliceId}`), 'get').code, codeFor(SMALL));
+    // The preview: the star in the middle, the planet out to one side.
+    assert.equal(twin.sketch.length, 2);
+    const [star, planet] = twin.sketch;
+    assert.equal(star[4], 1, 'the heaviest body is a star');
+    assert.ok(Math.abs(star[0] - 50) <= 2 && Math.abs(star[1] - 50) <= 2, 'the star is in the middle');
+    assert.ok(planet[0] > 80 && planet[4] === 0, 'the planet is out to the right, and ordinary');
+  });
+
+  let remixId;
+  await check('a remix credits its original, which counts its remixes', async () => {
+    remixId = ok(await carol.call('/api/site/universe/gallery', { method: 'POST', body: { name: 'Twins, again', code: codeFor(SMALL), remixOf: aliceId } }), 'remix').id;
+    ok(await dave.call('/api/site/universe/gallery', { method: 'POST', body: { name: 'Not a remix', code: codeFor(SMALL), remixOf: '__proto__' } }), 'bad remix');
+    const list = ok(await stranger.call('/api/site/universe/gallery'), 'list');
+    const remix = list.items.find((i) => i.id === remixId);
+    assert.deepEqual(remix.remix, { id: aliceId, name: 'Twin suns', author: 'alice', here: true });
+    assert.equal(list.items.find((i) => i.id === aliceId).remixes, 1);
+    assert.equal(list.items.find((i) => i.name === 'Not a remix').remix, null);
+    for (const i of list.items.filter((x) => x.name === 'Not a remix')) ok(await admin.call(`/api/site/universe/gallery/${i.id}`, { method: 'DELETE' }), 'tidy');
+  });
+
+  await check('only the admin features an entry, one at a time, at the top', async () => {
+    assert.equal((await bob.call(`/api/site/universe/gallery/${bobId}/feature`, { method: 'POST', body: {} })).status, 404);
+    assert.equal(ok(await admin.call(`/api/site/universe/gallery/${bobId}/feature`, { method: 'POST', body: {} }), 'feature').featured, true);
+    assert.equal(ok(await stranger.call('/api/site/universe/gallery'), 'list').featured.id, bobId);
+    ok(await admin.call(`/api/site/universe/gallery/${remixId}/feature`, { method: 'POST', body: {} }), 'feature another');
+    assert.equal(ok(await stranger.call('/api/site/universe/gallery'), 'list').featured.id, remixId);
+    assert.equal(ok(await admin.call(`/api/site/universe/gallery/${remixId}/feature`, { method: 'POST', body: {} }), 'unfeature').featured, false);
+    assert.equal(ok(await stranger.call('/api/site/universe/gallery'), 'list').featured, null);
+    ok(await admin.call(`/api/site/universe/gallery/${remixId}/feature`, { method: 'POST', body: {} }), 'feature again');
+    ok(await carol.call(`/api/site/universe/gallery/${remixId}`, { method: 'DELETE' }), 'owner removes the featured one');
+    assert.equal(ok(await stranger.call('/api/site/universe/gallery'), 'list').featured, null, 'a removed entry is not featured');
   });
 
   await check('likes toggle, and order by likes', async () => {
@@ -244,6 +348,80 @@ async function run() {
     ok(await bob.call(`/api/site/universe/gallery/${bobId}`, { method: 'DELETE' }), 'owner removes');
     ok(await admin.call(`/api/site/universe/gallery/${aliceId}`, { method: 'DELETE' }), 'admin removes');
     assert.equal(ok(await stranger.call('/api/site/universe/gallery'), 'list').total, 0);
+  });
+
+  // --- shared rooms ------------------------------------------------------------
+
+  await check('somebody signed out cannot open a room', async () => {
+    const s = await socket(stranger);
+    s.say({ type: 'universe:create' });
+    assert.match((await s.next('universe:error')).message, /Sign in/);
+    s.close();
+  });
+
+  await check('a room relays the host\'s sky to guests and a guest\'s throw to the host', async () => {
+    const host = await socket(bob), guest = await socket(carol);
+    host.say({ type: 'universe:create' });
+    const opened = await host.next('universe:room');
+    assert.equal(opened.host, true);
+    assert.match(opened.code, /^[A-Z2-9]{4}$/);
+    guest.say({ type: 'universe:join', code: opened.code.toLowerCase() });
+    const joined = await guest.next('universe:room');
+    assert.equal(joined.host, false);
+    assert.deepEqual(joined.members.map((m) => m.name), ['bob', 'carol']);
+    host.say({ type: 'universe:sky', code: 'PR1:abcDEF_-' });
+    assert.equal((await guest.next('universe:sky')).code, 'PR1:abcDEF_-');
+    guest.say({ type: 'universe:sky', code: 'PR1:notyours' });
+    guest.say({ type: 'universe:throw', x: 10, y: -20, vx: 1.5, vy: 0, m: 3, bh: false });
+    const thrown = await host.next('universe:throw');
+    assert.deepEqual([thrown.x, thrown.y, thrown.vx, thrown.m, thrown.name], [10, -20, 1.5, 3, 'carol']);
+    guest.say({ type: 'universe:throw', x: 'here', y: 0, vx: 0, vy: 0, m: 3 });
+    guest.say({ type: 'universe:race' });
+    assert.match((await guest.next('universe:error')).message, /host/);
+    assert.ok(!host.seen.some((m) => m.type === 'universe:sky'), 'a guest\'s sky reached the host');
+    assert.equal(host.seen.filter((m) => m.type === 'universe:throw').length, 1, 'a bad throw was passed on');
+    // The host leaves: the guest takes over the last sky.
+    host.close();
+    const over = await guest.next('universe:sky');
+    assert.equal(over.take, true);
+    const now = await guest.next('universe:room');
+    assert.equal(now.host, true);
+    guest.close();
+  });
+
+  await check('a race deals one puzzle to everybody, plays each solve back, and names a winner', async () => {
+    const host = await socket(bob), guest = await socket(carol), late = await socket(dave);
+    host.say({ type: 'universe:create' });
+    const { code } = await host.next('universe:room');
+    guest.say({ type: 'universe:join', code });
+    await guest.next('universe:room');
+    host.say({ type: 'universe:race' });
+    const { key } = await host.next('universe:race');
+    assert.equal((await guest.next('universe:race')).key, key);
+    assert.match(key, new RegExp(`^race-${code}-1-`));
+    // Somebody joining mid-race is dealt in.
+    late.say({ type: 'universe:join', code });
+    assert.equal((await late.next('universe:race')).key, key);
+    late.say({ type: 'universe:giveup', key });
+    // A solve that doesn't solve it is turned back; one that does is counted.
+    guest.say({ type: 'universe:finish', key, actions: [{ tick: 0, kind: 'launch', x: 1e5, y: 1e5, vx: 0, vy: 0 }] });
+    assert.match((await guest.next('universe:error')).message, /played back/);
+    const race = solvePuzzle(key);
+    assert.ok(race.result.ok && race.result.won, `the race's ${race.kind} puzzle was not solved by the test`);
+    guest.say({ type: 'universe:finish', key, actions: race.actions });
+    let view;
+    do view = await guest.next('universe:room'); while (!view.race.entries.some((e) => e.name === 'carol' && e.status === 'solved'));
+    assert.equal(view.race.settled, false, 'bob is still playing');
+    host.say({ type: 'universe:giveup', key });
+    do view = await host.next('universe:room'); while (!view.race.settled);
+    const carolRow = view.race.entries.find((e) => e.name === 'carol');
+    assert.equal(carolRow.winner, true);
+    assert.deepEqual([carolRow.moves, carolRow.ticks], [race.result.moves, race.result.ticks]);
+    assert.equal(view.race.entries.find((e) => e.name === 'bob').status, 'gave up');
+    const stats = ok(await carol.call('/api/site/universe/daily'), 'daily').me;
+    assert.deepEqual([stats.races, stats.raceWins], [1, 1]);
+    assert.deepEqual([ok(await bob.call('/api/site/universe/daily'), 'daily').me.raceWins], [0]);
+    for (const s of [host, guest, late]) s.close();
   });
 
   await check('a closed account takes its board row and its gallery entries with it', async () => {

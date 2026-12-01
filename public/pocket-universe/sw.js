@@ -1,5 +1,5 @@
 // Offline support: try the network first (so updates show up), fall back to the cache when offline.
-const CACHE = 'pocket-universe-v13';
+const CACHE = 'pocket-universe-v14';
 const CORE = ['./', './index.html', './physics.js', './daily.js', './worker.js', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
