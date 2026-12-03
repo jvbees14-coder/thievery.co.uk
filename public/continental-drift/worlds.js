@@ -16,7 +16,7 @@
 (function (root) {
 'use strict';
 const CD = root.CD || (typeof require !== 'undefined' ? require('./sim.js') : null);
-const { W, H, N, DEG, VX, VY, VZ, LATC, LONC } = CD;
+const { W, H, N, DEG, VX, VY, VZ, LATC, LONC, RES } = CD;   // distances below are in degrees or ×RES cells
 
 /* ---------------- Outlines: [lon, lat, lon, lat, ...] ---------------- */
 const SHAPES = {
@@ -232,12 +232,12 @@ function bfsDist(src, pass, maxD) {
 function layContinent(p, mask, noise, t, rng) {
   const coast = new Uint8Array(N);
   for (let c = 0; c < N; c++) if (mask[c]) for (const k of NB4(c)) if (k >= 0 && !mask[k]) { coast[c] = 1; break; }
-  const d = bfsDist(coast, mask, 8);
+  const d = bfsDist(coast, mask, 8 * RES);
   for (let c = 0; c < N; c++) {
     if (!mask[c]) continue;
     const n = CD.fbm(noise, VX[c], VY[c], VZ[c], 4, 3);
     p.mask[c] = 1; p.cont[c] = 1; p.born[c] = t - 1000; p.vh[c] = 0; p.vt[c] = t;
-    p.thick[c] = 33.3 + Math.min(d[c], 4) * 0.45 + Math.max(-1.2, n * 5);
+    p.thick[c] = 33.3 + Math.min(d[c] / RES, 4) * 0.45 + Math.max(-1.2, n * 5);
   }
   // a fringe of continental shelf just offshore
   const dOut = bfsDist(mask, null, 1);
@@ -247,7 +247,7 @@ function addRange(p, spec) {
   const [boost, w, ...pts] = spec;
   const segs = [];
   for (let k = 0; k + 3 < pts.length; k += 2) segs.push([CD.vecLL(pts[k + 1], pts[k]), CD.vecLL(pts[k + 3], pts[k + 2])]);
-  const wr = (w + 1) * CD.CELL_RAD;
+  const wr = (w + 1) * DEG;
   for (let c = 0; c < N; c++) {
     if (!p.mask[c] || p.cont[c] < 0.5) continue;
     const r = [VX[c], VY[c], VZ[c]];
@@ -335,13 +335,12 @@ function voronoiFill(own) {
   for (let c = 0; c < N; c++) if (own[c] >= 0) q[t++] = c;
   while (h < t) { const c = q[h++]; for (const k of NB4(c)) if (k >= 0 && own[k] < 0) { own[k] = own[c]; q[t++] = k; } }
 }
-/** A one-cell fringe of shallow shelf around every continent. */
+/** A fringe of shallow shelf, about 1° wide, around every continent. */
 function shelf(plates, own, blockOf) {
+  const land = new Uint8Array(N); for (let c = 0; c < N; c++) land[c] = blockOf[c] >= 0 ? 1 : 0;
+  const d = bfsDist(land, null, RES);
   for (let c = 0; c < N; c++) {
-    if (blockOf[c] >= 0) continue;
-    let near = false;
-    for (const k of NB4(c)) if (k >= 0 && blockOf[k] >= 0) near = true;
-    if (!near) continue;
+    if (blockOf[c] >= 0 || d[c] > RES) continue;
     const p = plates[own[c]];
     p.cont[c] = 0.62; p.thick[c] = 28;
   }
@@ -519,25 +518,25 @@ function buildHistory(world) {
   }
   // Ocean within ~1500 km of a continent rides with it; the rest is Panthalassa.
   const src = new Uint8Array(N); for (let c = 0; c < N; c++) src[c] = contOwn[c] >= 0 ? 1 : 0;
-  const dist = bfsDist(src, null, 14);
+  const dist = bfsDist(src, null, 14 * RES);
   const q = new Int32Array(N); let h = 0, t = 0;
   for (let c = 0; c < N; c++) if (own[c] >= 0) q[t++] = c;
-  while (h < t) { const c = q[h++]; for (const k of NB4(c)) if (k >= 0 && own[k] < 0 && dist[k] <= 13) { own[k] = own[c]; q[t++] = k; } }
+  while (h < t) { const c = q[h++]; for (const k of NB4(c)) if (k >= 0 && own[k] < 0 && dist[k] <= 13 * RES) { own[k] = own[c]; q[t++] = k; } }
   for (let c = 0; c < N; c++) if (own[c] < 0) own[c] = pan.id;
   for (let c = 0; c < N; c++) {
     if (contOwn[c] >= 0) continue;
     const p = plates[own[c]], li = CD.localCell(p, c);
     const n = CD.fbm(noise, VX[c] + 3, VY[c], VZ[c], 3, 2);
-    const age = Math.max(5, (p === pan ? 110 : 70) + n * 70 + Math.min(dist[c], 13) * 3);
+    const age = Math.max(5, (p === pan ? 110 : 70) + n * 70 + Math.min(dist[c] / RES, 13) * 3);
     p.mask[li] = 1; p.cont[li] = 0; p.thick[li] = CD.P.oceanT; p.born[li] = t0 - age; p.vt[li] = t0;
-    if (dist[c] <= 1) { p.cont[li] = 0.6; p.thick[li] = 27; }
+    if (dist[c] <= RES) { p.cont[li] = 0.6; p.thick[li] = 27; }
   }
   // The Central Pangean Mountains: old sutures where blocks touch at 250 Ma.
   for (let c = 0; c < N; c++) {
     if (contOwn[c] < 0) continue;
     let mix = false;
     const i = c % W, j = (c - i) / W;
-    for (let dj = -2; dj <= 2 && !mix; dj++) for (let di = -2; di <= 2; di++) {
+    for (let dj = -2 * RES; dj <= 2 * RES && !mix; dj++) for (let di = -2 * RES; di <= 2 * RES; di++) {
       const jj = j + dj; if (jj < 0 || jj >= H) continue;
       const k = jj * W + (i + di + W) % W;
       if (contOwn[k] >= 0 && contOwn[k] !== contOwn[c]) { mix = true; break; }

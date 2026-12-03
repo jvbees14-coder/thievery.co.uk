@@ -1,7 +1,9 @@
 /* Continental Drift — the simulation.
 
-   The surface is a 1-degree grid over the whole sphere (360 x 180 cells, each
-   about 111 km across at the equator). Every cell belongs to one plate.
+   The surface is a half-degree grid over the whole sphere (720 x 360 cells,
+   each about 56 km across at the equator). Every cell belongs to one plate.
+   RES is cells per degree; rules that should not depend on it are written in
+   degrees or km.
 
    A plate is a rigid cap of lithosphere that rotates about an axis through the
    centre of the Earth (its Euler pole), the way real plates do. Each plate
@@ -25,9 +27,10 @@
 (function (root) {
 'use strict';
 
-const W = 360, H = 180, N = W * H;
+const RES = 2;                                   // cells per degree
+const W = 360 * RES, H = 180 * RES, N = W * H;
 const R_KM = 6371;
-const CELL_KM = 2 * Math.PI * R_KM / W;          // ~111 km
+const CELL_KM = 2 * Math.PI * R_KM / W;          // ~56 km
 const CELL_RAD = 2 * Math.PI / W;
 const DEG = Math.PI / 180;
 const MAX_PLATES = 40;
@@ -46,10 +49,12 @@ for (let j = 0; j < H; j++) {
     LATC[c] = lat; LONC[c] = lon; AREA[c] = cl;
   }
 }
-// Rows near the poles are so narrow that a plate crosses many cells of them in
-// one step; those rows test every plate instead of only the neighbours'.
-const ROWWIDE = new Uint8Array(H);
-for (let j = 0; j < H; j++) ROWWIDE[j] = ROWCOS[j] < 0.3 ? 1 : 0;
+// A plate moves at most REACH cells (at the equator) per step, so a cell only
+// looks that far for plates that may have arrived. Rows nearer the poles have
+// narrower cells, so they look that many more cells east and west; the last
+// few rows just test every plate seen in the rows around them.
+const REACH = 2, RI = new Int32Array(H), ROWWIDE = new Uint8Array(H), RUNCAP = 15;
+for (let j = 0; j < H; j++) { RI[j] = Math.ceil(REACH / ROWCOS[j]); ROWWIDE[j] = RI[j] >= RUNCAP ? 1 : 0; }
 
 function cellOf(x, y, z) {
   const lat = Math.asin(z > 1 ? 1 : z < -1 ? -1 : z);
@@ -66,7 +71,7 @@ function llVec(v) { return [Math.asin(Math.max(-1, Math.min(1, v[2]))) / DEG, Ma
 /* ---------------- Vectors and quaternions ---------------- */
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const len = (a) => Math.hypot(a[0], a[1], a[2]);
+const len = (a) => Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
 const norm = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -159,7 +164,9 @@ const P = {
   // Ocean floor cools, contracts and sinks as it ages: depth ≈ 2.6 + 0.345·√age (Parsons & Sclater 1977).
   ridgeDepth: 2.6, ageK: 0.345, ageCap: 120,
   erodeK: 0.02,         // km of crust per Myr per km² of height (stream-power stand-in)
-  slopeK: 0.06,         // gravitational collapse / hillslope transport, per Myr
+  slopeK: 0.06,         // gravitational collapse / hillslope transport, per Myr, for 1° cells (scaled by RES² for smaller ones)
+  // Arc growth per subducted cell. At a finer grid each arc cell is fed by RES
+  // times as many subducted cells, so these are divided by RES where used.
   arcT: 1.0,            // crust added to a volcanic arc per subducted cell, km
   arcVolc: 0.5,         // volcano height added per subducted cell, km
   arcCont: 0.012,       // arc magma slowly turns ocean crust continental
@@ -168,7 +175,7 @@ const P = {
   hotRate: 6.5,         // hotspot volcano growth, km/Myr
   trenchDepth: 3.2,     // extra depth of a trench, km
   trenchTau: 3,
-  collideDrag: 0.004,   // how fast continental collisions brake the plates
+  collideDrag: 0.004,   // how fast continental collisions brake the plates, per 1° cell of overlap
   maxSpeed: 250,        // km/Myr (25 cm/yr: faster than any real plate)
 };
 
@@ -210,11 +217,21 @@ function createWorld(seed) {
   };
 }
 
-function oceanDepth(age) {
+function oceanDepthExact(age) {
   // Half-space cooling while young, flattening like the plate model once old (Parsons & Sclater 1977).
   age = Math.max(age, 0);
   if (age < 70) return -(P.ridgeDepth + P.ageK * Math.sqrt(age));
   return -(6.4 - 3.2 * Math.exp(-age / 62.8)) - 0.14;
+}
+// Tabulated against √age (exact where depth goes as √age), because it runs for
+// every cell every step.
+const OD_STEP = 0.01, OD = new Float32Array(Math.ceil(Math.sqrt(600) / OD_STEP) + 2);
+for (let k = 0; k < OD.length; k++) OD[k] = oceanDepthExact((k * OD_STEP) ** 2);
+function oceanDepth(age) {
+  if (!(age > 0)) return OD[0];
+  const u = Math.sqrt(age) / OD_STEP; if (u >= OD.length - 2) return OD[OD.length - 2];
+  const k = u | 0, f = u - k;
+  return OD[k] + (OD[k + 1] - OD[k]) * f;
 }
 function smooth01(x) { x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); }
 /** Isostasy: height of a column of crust (km, relative to the reference level). */
@@ -246,15 +263,33 @@ function computeElevation(world) {
 function solveSea(world) {
   if (world.seaCurve) { world.sea = world.seaCurve(world.t) + world.seaShiftM / 1000; return; }
   const e = world.elev, target = world.water + (world.seaShiftM / 1000) * world.oceanArea0;
-  let lo = -3, hi = 3;
-  for (let it = 0; it < 26; it++) {
-    const s = (lo + hi) / 2;
-    let v = 0;
-    for (let c = 0; c < N; c++) { const d = s - e[c]; if (d > 0) v += d * AREA[c]; }
+  // Water below level s is the sum over cells under s of (s - e)·area = s·A(<s) − Σ e·area.
+  // Bin the cells by height once, then search the bins.
+  const { hA, hE } = SEAH; hA.fill(0); hE.fill(0);
+  for (let c = 0; c < N; c++) {
+    let k = ((e[c] - SH_LO) * SH_INV) | 0; if (k < 0) k = 0; else if (k >= SH_N) k = SH_N - 1;
+    hA[k] += AREA[c]; hE[k] += e[c] * AREA[c];
+  }
+  let A = 0, E = 0, k = 0;
+  for (; k < SH_N; k++) {
+    const top = SH_LO + (k + 1) / SH_INV;        // every cell in bins 0..k lies below top
+    const An = A + hA[k], En = E + hE[k];
+    if (top * An - En >= target) break;
+    A = An; E = En;
+  }
+  if (k >= SH_N) { world.sea = SH_LO + SH_N / SH_INV; return; }
+  // Inside bin k: solve with that bin's cells spread evenly through it.
+  const b0 = SH_LO + k / SH_INV, a = hA[k], w = 1 / SH_INV;
+  let lo = b0, hi = b0 + w;
+  for (let it = 0; it < 20; it++) {
+    const s = (lo + hi) / 2, f = (s - b0) / w;
+    const v = s * A - E + (a > 0 ? a * f * (s - (b0 + (s - b0) / 2)) : 0);
     if (v > target) hi = s; else lo = s;
   }
   world.sea = (lo + hi) / 2;
 }
+const SH_LO = -12, SH_INV = 200, SH_N = 22 * SH_INV;   // 5 m bins, -12 to +10 km
+const SEAH = { hA: new Float64Array(SH_N), hE: new Float64Array(SH_N) };
 function waterAt(world, s) {
   const e = world.elev; let v = 0;
   for (let c = 0; c < N; c++) { const d = s - e[c]; if (d > 0) v += d * AREA[c]; }
@@ -349,9 +384,36 @@ function fillGaps(world, quiet) {
 const tmp = {
   claimP: new Int16Array(N * 4), claimL: new Int32Array(N * 4), claimN: new Uint8Array(N),
   dT: new Float32Array(N), ridge: new Uint8Array(N), seenStamp: new Int32Array(MAX_PLATES), stamp: 0,
+  cand: new Int16Array(MAX_PLATES + 1), still: new Uint8Array(MAX_PLATES),
+  runL: new Uint8Array(N), runR: new Uint8Array(N),   // same-plate cells to the west / east, up to RUNCAP
 };
 
+/** Advance the world by dt Myr. The grid only notices plates that moved less
+    than a cell since last time, so a long step is cut into short ones. */
 function step(world, dt) {
+  let ang = 0;
+  for (const p of world.plates) {
+    if (!p.alive) continue;
+    if (world.kinematic) {
+      const q1 = world.kinematic(p, world.t + dt);
+      if (q1) { const d = Math.abs(p.q[0] * q1[0] + p.q[1] * q1[1] + p.q[2] * q1[2] + p.q[3] * q1[3]); ang = Math.max(ang, 2 * Math.acos(Math.min(1, d))); continue; }
+    }
+    ang = Math.max(ang, Math.min(len(p.w), P.maxSpeed / R_KM) * dt);
+  }
+  const n = Math.max(1, Math.ceil(ang / ((REACH - 0.2) * CELL_RAD)));
+  for (let k = 0; k < n; k++) stepOnce(world, dt / n);
+}
+
+/** Is every cell within ri columns of column i, in rows ja..jb, on plate p0? */
+function uniform(prev, runL, runR, ja, jb, i, p0, ri) {
+  for (let jj = ja; jj <= jb; jj++) {
+    const k = jj * W + i;
+    if (prev[k] !== p0 || runL[k] < ri || runR[k] < ri) return false;
+  }
+  return true;
+}
+
+function stepOnce(world, dt) {
   const { plates, owner, lidx } = world;
   const t0 = world.t, t1 = t0 + dt;
   world._ridge = tmp.ridge; tmp.ridge.fill(0);
@@ -361,44 +423,81 @@ function step(world, dt) {
     if (!p.alive) continue;
     if (world.kinematic) {
       const q1 = world.kinematic(p, t1);
-      if (q1) { p.w = omegaBetween(p.q, q1, dt); setQ(p, q1); continue; }
+      if (q1) { p.w = omegaBetween(p.q, q1, dt); p._moved = true; setQ(p, q1); continue; }
     }
     const sp = len(p.w) * R_KM;
     if (sp > P.maxSpeed) p.w = scale(p.w, P.maxSpeed / sp);
     const ang = len(p.w) * dt;
-    if (ang > 1e-12) setQ(p, qmul(qaxis(p.w, ang), p.q));
+    p._moved = ang > 1e-12;
+    if (p._moved) setQ(p, qmul(qaxis(p.w, ang), p.q));
   }
   world.t = t1;
 
-  // 2. Which plates cover each cell now?
+  // 2. Which plates cover each cell now? Only a plate that held a cell close by
+  //    last step can have arrived. A plate that stood still keeps last step's
+  //    local cell, which saves most of the work when little is moving.
   const prev = world._prevOwner; prev.set(owner);
-  const { claimP, claimL, claimN } = tmp;
-  const seenStamp = tmp.seenStamp;
-  let stamp = tmp.stamp;
-  const nPl = plates.length;
+  const { claimP, claimL, claimN, cand, still, seenStamp } = tmp;
+  for (const p of plates) still[p.id] = p._moved === false ? 1 : 0;
+  // How far each cell's row runs on, west and east, before the plate changes:
+  // a cell well inside a plate need not look at its neighbours at all.
+  const { runL, runR } = tmp;
   for (let j = 0; j < H; j++) {
-    const wide = ROWWIDE[j];
+    // the row wraps around, so start each sweep RUNCAP cells early
+    const b = j * W;
+    let r = 0;
+    for (let i = -RUNCAP; i < W; i++) {
+      const c = b + ((i + W) % W), cl = b + ((i - 1 + W) % W);
+      r = prev[c] === prev[cl] ? Math.min(RUNCAP, r + 1) : 0;
+      if (i >= 0) runL[c] = r;
+    }
+    r = 0;
+    for (let i = W - 1 + RUNCAP; i >= 0; i--) {
+      const c = b + (i % W), cr = b + ((i + 1) % W);
+      r = prev[c] === prev[cr] ? Math.min(RUNCAP, r + 1) : 0;
+      if (i < W) runR[c] = r;
+    }
+  }
+  let stamp = tmp.stamp;
+  for (let j = 0; j < H; j++) {
+    const ja = Math.max(0, j - REACH), jb = Math.min(H - 1, j + REACH), ri = RI[j];
+    let rowSet = null;
+    if (ROWWIDE[j]) {
+      // near the poles: every plate seen in these rows
+      stamp++; rowSet = [];
+      for (let jj = ja; jj <= jb; jj++) for (let i = 0; i < W; i++) {
+        const q = prev[jj * W + i];
+        if (q >= 0 && seenStamp[q] !== stamp) { seenStamp[q] = stamp; rowSet.push(q); }
+      }
+    }
     for (let i = 0; i < W; i++) {
-      const c = j * W + i;
-      let n = 0;
-      stamp++;
-      const x = VX[c], y = VY[c], z = VZ[c];
-      const kmax = wide ? nPl : 10;
-      for (let k = 0; k < kmax; k++) {
-        let pid;
-        if (wide) pid = k;
-        else if (k === 0) pid = prev[c];
-        else {
-          const dj = ((k - 1) / 3 | 0) - 1, di = (k - 1) % 3 - 1;
-          const jj = j + dj; if (jj < 0 || jj >= H) continue;
-          let ii = i + di; if (ii < 0) ii += W; else if (ii >= W) ii -= W;
-          pid = prev[jj * W + ii];
+      const c = j * W + i, p0 = prev[c];
+      let nc = 0;
+      if (rowSet) { for (let m = 0; m < rowSet.length; m++) cand[nc++] = rowSet[m]; }
+      else if (p0 >= 0 && uniform(prev, runL, runR, ja, jb, i, p0, ri)) cand[nc++] = p0;
+      else {
+        if (p0 >= 0) cand[nc++] = p0;
+        for (let jj = ja; jj <= jb; jj++) {
+          const base = jj * W;
+          // walk the row segment a run of one plate at a time
+          for (let di = -ri; di <= ri;) {
+            let ii = i + di; if (ii < 0) ii += W; else if (ii >= W) ii -= W;
+            const k = base + ii, q = prev[k];
+            di += 1 + runR[k];
+            if (q < 0 || q === p0) continue;
+            let m = 0; while (m < nc && cand[m] !== q) m++;
+            if (m === nc) cand[nc++] = q;
+          }
         }
-        if (pid < 0 || seenStamp[pid] === stamp) continue;
-        seenStamp[pid] = stamp;
-        const p = plates[pid]; if (!p.alive) continue;
-        const m = p.Mt;
-        const li = cellOf(m[0] * x + m[1] * y + m[2] * z, m[3] * x + m[4] * y + m[5] * z, m[6] * x + m[7] * y + m[8] * z);
+      }
+      let n = 0;
+      const x = VX[c], y = VY[c], z = VZ[c];
+      for (let m = 0; m < nc; m++) {
+        const pid = cand[m], p = plates[pid];
+        if (!p.alive) continue;
+        let li;
+        if (pid === p0 && still[pid]) li = lidx[c];
+        else { const mt = p.Mt; li = cellOf(mt[0] * x + mt[1] * y + mt[2] * z, mt[3] * x + mt[4] * y + mt[5] * z, mt[6] * x + mt[7] * y + mt[8] * z); }
         if (p.mask[li] && n < 4) { claimP[c * 4 + n] = pid; claimL[c * 4 + n] = li; n++; }
       }
       claimN[c] = n;
@@ -447,13 +546,15 @@ function step(world, dt) {
           const back = cellOf(r[0] - d[0] * CELL_RAD * 1.2, r[1] - d[1] * CELL_RAD * 1.2, r[2] - d[2] * CELL_RAD * 1.2);
           if (owner[back] !== wp.id) trench[back] = Math.min(1.2, trench[back] + 0.6);
           // The slab dehydrates at ~100 km depth: melt rises ~150-300 km behind the trench.
-          const ac = cellOf(r[0] + d[0] * CELL_RAD * 2.2, r[1] + d[1] * CELL_RAD * 2.2, r[2] + d[2] * CELL_RAD * 2.2);
-          const ap = plates[owner[ac]] && owner[ac] === wp.id ? wp : null;
-          if (ap) {
+          // The arc is ~1° wide whatever the grid: RES cells across, each fed 1/RES.
+          for (let a = 0; a < RES; a++) {
+            const k = ARC_ANG + (a - (RES - 1) / 2) * CELL_RAD;
+            const ac = cellOf(r[0] + d[0] * k, r[1] + d[1] * k, r[2] + d[2] * k);
+            if (owner[ac] !== wp.id) continue;
             const al = lidx[ac];
-            ap.thick[al] = Math.min(P.maxT, ap.thick[al] + P.arcT);
-            ap.cont[al] = Math.min(1, ap.cont[al] + P.arcCont);
-            addVolc(ap, al, t1, P.arcVolc);
+            wp.thick[al] = Math.min(P.maxT, wp.thick[al] + P.arcT / RES);
+            wp.cont[al] = Math.min(1, wp.cont[al] + P.arcCont / RES);
+            addVolc(wp, al, t1, P.arcVolc / RES);
             arcAct[ac] = Math.min(1, arcAct[ac] + 0.5);
           }
           world.btype[c] = 2;
@@ -472,7 +573,7 @@ function step(world, dt) {
       if (k < 0 || tmp.ridge[k]) continue;
       const p = plates[owner[k]]; if (!p) continue;
       const li = lidx[k];
-      if (p.cont[li] > 0.3 && p.thick[li] > 24) p.thick[li] -= 0.6;
+      if (p.cont[li] > 0.3 && p.thick[li] > 24) p.thick[li] -= MARGIN_THIN * dt;
     }
   }
 
@@ -481,7 +582,7 @@ function step(world, dt) {
     for (const [key, cnt] of collide) {
       const [a, b] = key.split(',').map(Number);
       const pa = plates[a], pb = plates[b];
-      const f = Math.min(0.5, cnt * P.collideDrag * dt);
+      const f = Math.min(0.5, cnt / (RES * RES) * P.collideDrag * dt);
       const rel = sub(pa.w, pb.w);
       const ta = pa.area + pb.area || 1;
       pa.w = sub(pa.w, scale(rel, f * pb.area / ta));
@@ -494,9 +595,16 @@ function step(world, dt) {
     const c = h.cell, p = plates[owner[c]];
     if (!p) continue;
     addVolc(p, lidx[c], t1, P.hotRate * dt);
+    // the flanks: cells within about 1° (a diamond RES cells out)
     const i = c % W, j = (c - i) / W;
-    for (const k of [j > 0 ? c - W : c, j < H - 1 ? c + W : c, j * W + (i + 1) % W, j * W + (i + W - 1) % W]) {
-      const q = plates[owner[k]]; if (q) addVolc(q, lidx[k], t1, P.hotRate * dt * 0.35);
+    for (let dj = -RES; dj <= RES; dj++) {
+      const jj = j + dj; if (jj < 0 || jj >= H) continue;
+      const span = RES - Math.abs(dj);
+      for (let di = -span; di <= span; di++) {
+        if (!di && !dj) continue;
+        const k = jj * W + (i + di + W) % W, q = plates[owner[k]];
+        if (q) addVolc(q, lidx[k], t1, P.hotRate * dt * 0.35);
+      }
     }
   }
 
@@ -511,17 +619,21 @@ function step(world, dt) {
   world.version++;
 }
 
+const BELT = [0.26, 0.24, 0.2, 0.17, 0.13];
+// Rifted margins thin by 0.6 km per 0.25 Myr step at 1°; a cell next to new floor
+// sees it RES times as often at finer grids, so the rate is divided by RES.
+const MARGIN_THIN = 2.4 / RES;
+const ARC_ANG = 2.2 * DEG;   // arcs stand ~250 km behind the trench
 /** Thickened crust from a collision or scraped-off sediment, spread a little inland. */
 function depositCrust(world, wp, r, d, T) {
   const { owner, lidx } = world;
-  // Shortening thickens a belt a few hundred km wide, not one line of cells.
-  const share = [0.26, 0.24, 0.2, 0.17, 0.13];
-  for (let s = 0; s < 5; s++) {
-    const k = s * 0.9;
-    const c = cellOf(r[0] + d[0] * CELL_RAD * k, r[1] + d[1] * CELL_RAD * k, r[2] + d[2] * CELL_RAD * k);
+  // Shortening thickens a belt about 500 km wide (4.5°), not one line of cells.
+  for (let s = 0; s < 5 * RES; s++) {
+    const k = s * 0.9 * DEG / RES;
+    const c = cellOf(r[0] + d[0] * k, r[1] + d[1] * k, r[2] + d[2] * k);
     if (owner[c] !== wp.id) continue;
     const li = lidx[c];
-    const old = wp.thick[li], add = T * share[s];
+    const old = wp.thick[li], add = T * BELT[(s / RES) | 0] / RES;
     const nt = Math.min(P.maxT, old + add);
     wp.cont[li] = Math.min(1, (wp.cont[li] * old + add) / Math.max(nt, 1e-3));
     wp.thick[li] = nt;
@@ -532,6 +644,7 @@ function depositCrust(world, wp, r, d, T) {
    erodes fast) and the debris goes downhill, ending up on the shelf. Because
    crust floats, removing 1 km from the top only lowers a mountain ~0.16 km:
    the root rises to replace it, which is why old ranges take so long to go. */
+const SLOPE_K = P.slopeK * RES;   // tuned so 0.5° ranges stand as high as 1° ones did
 function erode(world, dt) {
   const { elev, owner, lidx, plates, sea } = world;
   const dT = tmp.dT; dT.fill(0);
@@ -554,7 +667,7 @@ function erode(world, dt) {
     // Rivers cut down only to sea level (their base level), and slopes only move
     // material down to the shore; lowlands near the sea barely erode at all.
     const he = Math.max(0, h - 0.25);
-    let a = (P.erodeK * he * he + (low >= 0 ? P.slopeK * Math.max(0, elev[c] - Math.max(le, sea + 0.25)) : 0)) * dt;
+    let a = (P.erodeK * he * he + (low >= 0 ? SLOPE_K * Math.max(0, elev[c] - Math.max(le, sea + 0.25)) : 0)) * dt;
     a = Math.min(a, Math.max(0, (T - 22) * 0.3));
     if (a <= 0) continue;
     dT[c] -= a;
@@ -608,14 +721,14 @@ function boundaries(world, dt) {
   if (!cells) return;
   const mean = total / cells;
   const thr = mean * 14;          // Myr of loading before a typical patch slips (drawn quakes only)
-  const tries = Math.max(1, Math.round(cells * dt / 6));
+  const tries = Math.max(1, Math.round(cells * dt / 3.6));   // tuned to draw as many quakes per Myr as the 1° grid did
   for (let k = 0; k < tries; k++) {
     const c = Math.floor(rng() * N);
     if (!bt[c] || stress[c] < thr * (0.6 + rng() * 0.8)) continue;
     // The rupture runs along the boundary through neighbours that are also loaded.
     const q = [c], seenR = new Set([c]);
     let n = 0;
-    while (q.length && n < 40) {
+    while (q.length && n < 40 * RES) {
       const x = q.shift(); n++;
       stress[x] *= 0.1;
       const i = x % W, j = (x - i) / W;
@@ -703,7 +816,7 @@ function splitPlate(world, a, b, spreadKmMyr) {
   let total = 0; for (let c = 0; c < N; c++) if (owner[c] === pid) total++;
   if (count < 6 || total - count < 6) return 'That line doesn’t cut the plate in two. Draw it right across.';
   const np = makePlate(plates.length, p.name ? p.name + ' (split)' : 'New plate');
-  np.hue = (p.hue + 137) % 360;
+  np.hue = (p.hue + 137) % 360; np.parent = p.id;
   setQ(np, p.q.slice()); np.w = p.w.slice();
   // Each local cell goes to whichever side its world position is on now.
   for (let li = 0; li < N; li++) {
@@ -758,7 +871,7 @@ function plateSpeedCm(p) {
 }
 
 const api = {
-  W, H, N, R_KM, CELL_KM, CELL_RAD, DEG, P, BT, MAX_PLATES,
+  RES, W, H, N, R_KM, CELL_KM, CELL_RAD, DEG, P, BT, MAX_PLATES,
   VX, VY, VZ, LATC, LONC, AREA, ROWCOS,
   cellOf, cellLL, vecLL, llVec,
   cross, dot, len, norm, add, sub, scale,

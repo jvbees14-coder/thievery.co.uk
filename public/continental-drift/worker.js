@@ -16,8 +16,14 @@ function load(msg) {
   else if (msg.scene === 'pangaea') CDW.buildPangaea(world);
   else if (msg.scene === 'daily') {
     const r = CDDaily.makeDaily(msg.day);
-    world = r.world; puzzle = r.puzzle;
-    daily = { moves: 0, startT: world.t, done: false, failed: false, result: null };
+    if (!r) {
+      // shouldn't happen, but never leave the page waiting
+      CDW.buildRandom(world, msg.seed || 1, { moving: true }); mode = 'sandbox';
+      postMessage({ type: 'note', text: 'Today’s puzzle couldn’t be made, so here’s a random world.', bad: true });
+    } else {
+      world = r.world; puzzle = r.puzzle;
+      daily = { moves: 0, startT: world.t, done: false, failed: false, result: null };
+    }
   } else CDW.buildRandom(world, msg.seed || 1, { moving: true });
   if (msg.seaShift) CD.setSeaShift(world, msg.seaShift);
   quakeSent = world.quakes.length;
@@ -77,8 +83,9 @@ onmessage = (e) => {
       if (!n) CD.computeElevation(world);
       post(false);
     } else if (m.type === 'ff') {
-      // fast-forward (history jumps): big batches, progress as we go
-      const dt = 0.5;
+      // fast-forward (history jumps): 1 Myr chunks (the model splits them when
+      // a plate moves fast), with progress as we go
+      const dt = 1;
       const target = m.to;
       while (world.t < target - 1e-6) {
         CD.step(world, Math.min(dt, target - world.t));

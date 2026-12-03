@@ -3,7 +3,7 @@
    worker.js; this file only sees the snapshots it sends back. */
 (function () {
 'use strict';
-const { W, H, N, DEG, R_KM } = CD;
+const { W, H, N, DEG, R_KM, RES } = CD;
 const $ = (id) => document.getElementById(id);
 
 /* ---------------- Storage (all keys start cd-) ---------------- */
@@ -20,7 +20,6 @@ let snap = null, pending = false, scene = 'earth', dirty = true;
 let running = true;
 const SPEEDS = [0.5, 1, 2, 4, 8];
 let speedIdx = Math.max(0, SPEEDS.indexOf(settings.speed)); if (speedIdx < 0) speedIdx = 1;
-let halfTick = 0;
 
 worker.onmessage = (e) => {
   const m = e.data;
@@ -330,7 +329,9 @@ const LUT = new Uint8Array(LUT_N * 3);
     for (let ch = 0; ch < 3; ch++) LUT[k * 3 + ch] = Math.round(c0[ch] + (c1[ch] - c0[ch]) * u);
   }
 })();
-const RW = W * 2, RH = H * 2;
+// Draw at least two pixels per degree: upsample a 1° grid 2x, draw a finer one as is.
+const UP = RES >= 2 ? 1 : 2;
+const RW = W * UP, RH = H * UP;
 const off = document.createElement('canvas'); off.width = RW; off.height = RH;
 const offCtx = off.getContext('2d');
 const img = offCtx.createImageData(RW, RH);
@@ -341,8 +342,9 @@ const BCOL = [null, [255, 224, 102], [255, 95, 109], [255, 159, 67], [199, 155, 
 
 function renderBuffer() {
   const e = snap.elev, sea = snap.sea, own = snap.owner, bt = snap.btype;
-  // 1. heights relative to the sea, upsampled 2x with bilinear filtering
-  for (let Y = 0; Y < RH; Y++) {
+  // 1. heights relative to the sea (bilinear when upsampling)
+  if (UP === 1) for (let k = 0; k < N; k++) hRel[k] = e[k] - sea;
+  else for (let Y = 0; Y < RH; Y++) {
     const v = (Y + 0.5) / 2 - 0.5, j0 = Math.max(0, Math.floor(v)), j1 = Math.min(H - 1, j0 + 1), fy = Math.max(0, Math.min(1, v - j0));
     for (let X = 0; X < RW; X++) {
       const u = (X + 0.5) / 2 - 0.5; let i0 = Math.floor(u); const fx = u - i0;
@@ -354,7 +356,7 @@ function renderBuffer() {
   const L = settings.layers;
   const tints = snap.plates.map(p => hueRGB(p.hue));
   for (let Y = 0; Y < RH; Y++) {
-    const lat = 90 - (Y + 0.5) * 90 / H;
+    const lat = 90 - (Y + 0.5) * 180 / RH;
     const polar = Math.abs(lat) > 64 ? Math.min(1, (Math.abs(lat) - 64) / 8) : 0;
     const yu = Math.max(0, Y - 1), yd = Math.min(RH - 1, Y + 1);
     for (let X = 0; X < RW; X++) {
@@ -367,13 +369,13 @@ function renderBuffer() {
       const sh = h > 0 ? 1 + Math.max(-0.45, Math.min(0.45, (-gx + gy) * 0.55)) : 1 + Math.max(-0.2, Math.min(0.2, (-gx + gy) * 0.12));
       r *= sh; g *= sh; b *= sh;
       if (polar && h > 0) { const p = polar * 0.85; r += (236 - r) * p; g += (242 - g) * p; b += (246 - b) * p; }
-      const c = Math.floor(Y / 2) * W + Math.floor(X / 2);
+      const c = UP === 1 ? k : Math.floor(Y / 2) * W + Math.floor(X / 2);
       if (L.plates) { const t = tints[own[c]]; if (t) { r = r * 0.68 + t[0] * 0.32; g = g * 0.68 + t[1] * 0.32; b = b * 0.68 + t[2] * 0.32; } }
       if (L.bound && bt[c]) {
         // draw the edge itself: only pixels on the side touching another plate
         const i = c % W, j = (c - i) / W;
         const right = j * W + (i + 1) % W, down = j < H - 1 ? c + W : c;
-        const onEdge = ((X & 1) && own[right] !== own[c]) || ((Y & 1) && own[down] !== own[c]);
+        const onEdge = UP === 1 ? own[right] !== own[c] || own[down] !== own[c] : ((X & 1) && own[right] !== own[c]) || ((Y & 1) && own[down] !== own[c]);
         if (onEdge) { const bc = BCOL[bt[c]]; r = bc[0]; g = bc[1]; b = bc[2]; }
       }
       buf32[k] = 0xff000000 | (Math.min(255, b) << 16) | (Math.min(255, g) << 8) | Math.min(255, r);
@@ -520,7 +522,7 @@ function drawMarks(now) {
       // a ring of the zone's true radius
       const pts = [];
       const c = CD.vecLL(m.lat, m.lon), ref = Math.abs(c[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
-      const u = CD.norm(CD.cross(c, ref)), w = CD.cross(c, u), ang = m.radius * CD.CELL_RAD;
+      const u = CD.norm(CD.cross(c, ref)), w = CD.cross(c, u), ang = m.radius * DEG;
       for (let k = 0; k <= 48; k++) {
         const t = k / 48 * Math.PI * 2;
         const v = CD.add(CD.scale(c, Math.cos(ang)), CD.add(CD.scale(u, Math.sin(ang) * Math.cos(t)), CD.scale(w, Math.sin(ang) * Math.sin(t))));
@@ -830,13 +832,20 @@ $('tourSkip').addEventListener('click', endTour);
 window.addEventListener('resize', () => { if (tourAt >= 0) placeRing(TOUR[tourAt]); });
 
 /* ---------------- Main loop ---------------- */
+// Time runs at a set pace (Myr per second of real time, times the speed). Each
+// request covers the time since the last one, in chunks of at most CHUNK Myr;
+// the model splits a chunk further if a plate would cross more than a cell.
+// When the model can't keep up, the frame rate drops, not the pace.
+let lastRun = 0;
 function frame(now) {
   if (snap && !pending && running) {
-    const sp = SPEEDS[speedIdx];
-    let steps = sp >= 1 ? sp : (halfTick++ % 2 === 0 ? 1 : 0);
-    const dt = snap.mode === 'history' ? 0.4 : 0.25;
-    if (steps) { pending = true; worker.postMessage({ type: 'run', steps, dt }); }
-  }
+    const hist = snap.mode === 'history';
+    const rate = (hist ? 24 : 15) * SPEEDS[speedIdx], chunk = hist ? 0.8 : 0.5;
+    const el = lastRun ? Math.min(0.25, (now - lastRun) / 1000) : 1 / 60;
+    const myr = rate * el, steps = Math.max(1, Math.ceil(myr / chunk - 1e-9));
+    lastRun = now; pending = true;
+    worker.postMessage({ type: 'run', steps, dt: myr / steps });
+  } else if (!running) lastRun = 0;
   draw(now);
   requestAnimationFrame(frame);
 }
