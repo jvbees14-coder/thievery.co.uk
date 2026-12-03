@@ -1,0 +1,1278 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Falling Sand</title>
+<meta name="description" content="A pixel world of elements that fall, flow, burn, freeze and react, with real temperatures and densities, a daily puzzle and shareable creations.">
+<meta name="theme-color" content="#0b0c10">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+/* One dark look by choice: glowing lava and fire read best on black. Every
+   custom property is prefixed --fs- so a host page's tokens can't override it. */
+:root {
+  --fs-bg: #0b0c10;
+  --fs-panel: #15161c;
+  --fs-panel-2: #1d1f27;
+  --fs-glass: rgba(21, 22, 28, 0.88);
+  --fs-line: rgba(255, 236, 200, 0.12);
+  --fs-line-strong: rgba(255, 236, 200, 0.24);
+  --fs-ink: #efe9dd;
+  --fs-dim: #a19a8c;
+  --fs-accent: #e9b75c;
+  --fs-accent-ink: #1d1406;
+  --fs-good: #86d99b;
+  --fs-bad: #ff8a7a;
+  --fs-focus: #ffd58a;
+  --fs-display: 'Segoe UI Variable Display', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --fs-body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --fs-mono: ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace;
+  /* Room taken by a host page's own bars (thievery.co.uk), set from script. */
+  --fs-top: 0px;
+  --fs-bottom: 0px;
+  color-scheme: dark;
+}
+/* Everything of ours lives inside .fs-app, so nothing here restyles a host
+   page's own bar, menus or dialogs (thievery.co.uk adds them to the page body). */
+.fs-app, .fs-app *, .fs-app *::before, .fs-app *::after { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { box-sizing: border-box; background: var(--fs-bg); overflow: hidden; overscroll-behavior: none; }
+/* The app fills exactly the space between a host's top bar and its phone
+   tab bar (both 0px standalone), so the page itself never scrolls. */
+.fs-app {
+  position: fixed; left: 0; right: 0; top: var(--fs-top); bottom: var(--fs-bottom);
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  background: var(--fs-bg); color: var(--fs-ink);
+  font: 14px/1.4 var(--fs-body);
+  -webkit-user-select: none; user-select: none;
+}
+.fs-app [hidden] { display: none !important; }
+.fs-app button, .fs-app input, .fs-app textarea { font: inherit; color: inherit; }
+
+/* ---------- top bar ---------- */
+.top {
+  display: flex; align-items: center; gap: 12px;
+  padding: calc(8px + var(--fs-safe-top, env(safe-area-inset-top, 0px))) max(14px, env(safe-area-inset-right, 0px)) 8px max(14px, env(safe-area-inset-left, 0px));
+  border-bottom: 1px solid var(--fs-line);
+  background: var(--fs-panel);
+}
+.brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.brand svg { width: 24px; height: 24px; flex: none; }
+.brand h1 { margin: 0; font: 700 16px/1 var(--fs-display); letter-spacing: 0.01em; white-space: nowrap; }
+.readout {
+  flex: 1; min-width: 0; text-align: center;
+  font: 12.5px/1.2 var(--fs-mono); color: var(--fs-dim); font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.readout b { color: var(--fs-ink); font-weight: 600; }
+.nav { display: flex; gap: 6px; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 34px; padding: 6px 11px; border-radius: 9px;
+  border: 1px solid var(--fs-line); background: var(--fs-panel-2);
+  cursor: pointer; white-space: nowrap; font-size: 13px;
+  transition: background 0.12s, border-color 0.12s;
+}
+.btn:hover { background: #262833; border-color: var(--fs-line-strong); }
+.btn:focus-visible, .chip:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--fs-focus); outline-offset: 1px; }
+.btn[aria-pressed="true"] { background: var(--fs-accent); color: var(--fs-accent-ink); border-color: transparent; }
+.btn.primary { background: var(--fs-accent); color: var(--fs-accent-ink); border-color: transparent; font-weight: 600; }
+.btn.primary:hover { background: #f3c672; }
+.btn.danger-armed { background: var(--fs-bad); color: #2a0c06; border-color: transparent; }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.btn .fill { fill: currentColor; stroke: none; }
+
+/* ---------- the world ---------- */
+.stage {
+  position: relative; min-height: 0; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 8px;
+  background: radial-gradient(120% 90% at 50% 0%, #14161d 0%, var(--fs-bg) 70%);
+}
+.frame { position: relative; }
+.frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#world { image-rendering: pixelated; image-rendering: crisp-edges; border-radius: 4px; box-shadow: 0 0 0 1px var(--fs-line), 0 10px 40px rgba(0, 0, 0, 0.5); }
+#overlay { touch-action: none; cursor: none; }
+
+.banner {
+  /* Sits above the world, never over it: the puzzle's top must stay visible. */
+  position: relative; order: -1; flex: none;
+  width: min(560px, 100%);
+  background: var(--fs-glass); border: 1px solid var(--fs-line); border-radius: 12px;
+  padding: 10px 12px; backdrop-filter: blur(8px);
+  display: grid; gap: 6px; z-index: 2;
+}
+.banner .head { display: flex; align-items: baseline; gap: 8px; }
+.banner h2 { margin: 0; font: 650 14px/1.2 var(--fs-display); flex: 1; }
+.banner .day { font: 11.5px var(--fs-mono); color: var(--fs-dim); }
+.banner p { margin: 0; font-size: 13px; }
+.banner .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font: 12px var(--fs-mono); color: var(--fs-dim); font-variant-numeric: tabular-nums; }
+.banner .meta b { color: var(--fs-ink); font-weight: 600; }
+.pips { display: inline-flex; gap: 3px; vertical-align: middle; }
+.pips i { width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--fs-line-strong); display: inline-block; }
+.banner .result { font-weight: 600; font-size: 13px; }
+.banner .result.win { color: var(--fs-good); }
+.banner .result.lose { color: var(--fs-bad); }
+.banner .row { display: flex; gap: 6px; flex-wrap: wrap; }
+.banner .btn { min-height: 30px; padding: 4px 10px; font-size: 12.5px; }
+.banner.min p, .banner.min .row .opt { display: none; }
+
+/* ---------- dock ---------- */
+.dock {
+  border-top: 1px solid var(--fs-line); background: var(--fs-panel);
+  padding: 8px max(10px, env(safe-area-inset-right, 0px)) calc(8px + var(--fs-safe-bottom, env(safe-area-inset-bottom, 0px))) max(10px, env(safe-area-inset-left, 0px));
+  display: grid; gap: 8px;
+}
+.palette {
+  display: flex; gap: 5px; overflow-x: auto; scrollbar-width: thin;
+  padding-bottom: 2px; scroll-padding: 0 10px; overscroll-behavior-x: contain;
+}
+.chip {
+  flex: none; display: grid; justify-items: center; gap: 4px;
+  width: 62px; padding: 6px 2px 5px; border-radius: 9px;
+  border: 1px solid transparent; background: transparent; cursor: pointer;
+  font-size: 11.5px; line-height: 1.1; color: var(--fs-dim);
+  position: relative;
+}
+.chip:hover { background: var(--fs-panel-2); color: var(--fs-ink); }
+.chip .sw { width: 26px; height: 26px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); image-rendering: pixelated; }
+.chip[aria-checked="true"] { background: var(--fs-panel-2); border-color: var(--fs-accent); color: var(--fs-ink); }
+.chip:disabled { opacity: 0.28; cursor: not-allowed; }
+.chip.used::after { content: ''; position: absolute; top: 5px; right: 9px; width: 7px; height: 7px; border-radius: 50%; background: var(--fs-accent); }
+.chip.tool .sw { display: grid; place-items: center; background: var(--fs-panel-2); }
+.chip.tool svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sep { flex: none; width: 1px; background: var(--fs-line); margin: 4px 3px; }
+
+.controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.brush { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--fs-dim); padding: 0 6px 0 2px; }
+.brush input { width: 120px; accent-color: var(--fs-accent); }
+.brush output { font: 12px var(--fs-mono); color: var(--fs-ink); min-width: 2ch; }
+.controls .spacer { flex: 1; }
+
+/* ---------- dialogs ---------- */
+dialog.fs-dlg {
+  border: 1px solid var(--fs-line); border-radius: 14px; padding: 0;
+  background: var(--fs-panel); color: var(--fs-ink);
+  width: min(560px, calc(100% - 24px)); max-height: min(86dvh, 760px);
+  box-shadow: 0 20px 70px rgba(0, 0, 0, 0.6);
+  -webkit-user-select: text; user-select: text;
+}
+dialog.fs-dlg::backdrop { background: rgba(5, 5, 8, 0.6); backdrop-filter: blur(2px); }
+.dlg { display: grid; grid-template-rows: auto minmax(0, 1fr); max-height: inherit; }
+.dlg-head { display: flex; align-items: center; gap: 10px; padding: 12px 12px 10px 16px; border-bottom: 1px solid var(--fs-line); }
+.dlg-head h2 { margin: 0; flex: 1; font: 650 16px/1.2 var(--fs-display); display: flex; align-items: center; gap: 10px; }
+.dlg-body { overflow-y: auto; padding: 14px 16px 18px; display: grid; gap: 14px; align-content: start; }
+.dlg h3 { margin: 0 0 6px; font: 600 12px/1.2 var(--fs-body); text-transform: uppercase; letter-spacing: 0.08em; color: var(--fs-dim); }
+.dlg p { margin: 0; }
+.close { width: 34px; padding: 0; }
+.facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.facts div { background: var(--fs-panel-2); border-radius: 8px; padding: 7px 9px; }
+.facts dt { font-size: 11px; color: var(--fs-dim); }
+.facts dd { margin: 0; font: 600 13px var(--fs-mono); font-variant-numeric: tabular-nums; }
+.real { background: linear-gradient(180deg, rgba(233, 183, 92, 0.10), rgba(233, 183, 92, 0.03)); border: 1px solid rgba(233, 183, 92, 0.25); border-radius: 10px; padding: 11px 13px; }
+.real p + p { margin-top: 8px; }
+.sw-big { width: 22px; height: 22px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15); }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.card { display: grid; gap: 6px; background: var(--fs-panel-2); border: 1px solid var(--fs-line); border-radius: 10px; padding: 8px; }
+.card canvas, .card img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 6px; background: #0c0e14; image-rendering: pixelated; display: block; }
+.card .name { font-weight: 600; font-size: 13px; }
+.card .sub { font-size: 11.5px; color: var(--fs-dim); }
+.card .row { display: flex; gap: 4px; flex-wrap: wrap; }
+.card .btn { min-height: 28px; padding: 3px 8px; font-size: 12px; }
+.empty-note { color: var(--fs-dim); font-size: 13px; }
+.form-row { display: flex; gap: 6px; }
+.form-row input, textarea {
+  flex: 1; min-width: 0; background: var(--fs-bg); border: 1px solid var(--fs-line); border-radius: 8px; padding: 7px 9px;
+}
+textarea { width: 100%; resize: vertical; min-height: 64px; font: 12px var(--fs-mono); }
+.stats-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.stat { background: var(--fs-panel-2); border-radius: 8px; padding: 8px 12px; min-width: 90px; }
+.stat b { display: block; font: 650 18px var(--fs-mono); }
+.stat span { font-size: 11.5px; color: var(--fs-dim); }
+
+/* ---------- toast, tour, perf ---------- */
+.toast {
+  position: fixed; left: 50%; bottom: calc(150px + var(--fs-bottom)); transform: translateX(-50%) translateY(8px);
+  background: var(--fs-ink); color: var(--fs-bg); padding: 8px 14px; border-radius: 10px; font-weight: 600; font-size: 13px;
+  opacity: 0; pointer-events: none; transition: opacity 0.18s, transform 0.18s; z-index: 20; max-width: calc(100% - 32px); text-align: center;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.tour {
+  position: fixed; left: 50%; top: calc(64px + var(--fs-top)); transform: translateX(-50%);
+  width: min(380px, calc(100% - 24px)); z-index: 15;
+  background: var(--fs-panel); border: 1px solid var(--fs-accent); border-radius: 12px; padding: 12px 14px;
+  box-shadow: 0 14px 50px rgba(0, 0, 0, 0.55); display: grid; gap: 8px;
+}
+.tour h2 { margin: 0; font: 650 15px/1.2 var(--fs-display); }
+.tour p { margin: 0; font-size: 13.5px; }
+.tour a { color: var(--fs-accent); }
+.tour .row { display: flex; align-items: center; gap: 6px; }
+.tour .row span { flex: 1; font: 12px var(--fs-mono); color: var(--fs-dim); }
+.tour-ring { position: fixed; z-index: 14; border: 2px solid var(--fs-accent); border-radius: 12px; pointer-events: none; box-shadow: 0 0 0 4000px rgba(0, 0, 0, 0.35); transition: all 0.2s; }
+.perf {
+  position: absolute; left: 10px; bottom: 10px; z-index: 3;
+  background: var(--fs-glass); border: 1px solid var(--fs-line); border-radius: 8px; padding: 6px 9px;
+  font: 11.5px/1.45 var(--fs-mono); white-space: pre; pointer-events: none;
+}
+
+@media (max-width: 720px) {
+  .nav .lbl { display: none; }
+  .nav .btn { width: 36px; padding: 0; }
+  .readout { font-size: 11.5px; text-align: right; }
+  .brand h1 { font-size: 15px; }
+  .controls { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .controls::-webkit-scrollbar { display: none; }
+  .controls .lbl { display: none; }
+  .controls .btn { flex: none; min-width: 38px; padding: 6px 9px; }
+  .controls .spacer { display: none; }
+  .brush input { width: 90px; }
+  .brush .lbl { display: inline; }
+  .chip { width: 54px; font-size: 10.5px; }
+  .chip .sw { width: 24px; height: 24px; }
+}
+@media (max-width: 380px) {
+  .brand h1 { display: none; }
+}
+@media (pointer: coarse) {
+  .btn { min-height: 38px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn, .toast, .tour-ring { transition: none; }
+}
+</style>
+</head>
+<body>
+<div class="fs-app" id="fsApp">
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="0" y="0" width="24" height="24" rx="5" fill="#16171d"/><rect x="10" y="3" width="3" height="3" fill="#e0bf7a"/><rect x="11" y="8" width="3" height="3" fill="#e0bf7a"/><rect x="5" y="17" width="14" height="3" fill="#e0bf7a"/><rect x="8" y="14" width="8" height="3" fill="#d2ad66"/><rect x="10" y="11" width="4" height="3" fill="#e0bf7a"/><rect x="3" y="20" width="18" height="2" fill="#2f7fe0"/></svg>
+    <h1>Falling Sand</h1>
+  </div>
+  <div class="readout" id="readout" aria-live="off"></div>
+  <nav class="nav">
+    <button class="btn" id="dailyBtn" title="Today's puzzle"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span class="lbl">Daily</span></button>
+    <button class="btn" id="galleryBtn" title="Examples, your saves, and codes"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg><span class="lbl">Gallery</span></button>
+    <button class="btn" id="shareBtn" title="Copy a link to this world"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 8 12 3.5 16.5 8"/><path d="M5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7"/></svg><span class="lbl">Share</span></button>
+    <button class="btn" id="tourBtn" title="Show me around" aria-label="Show me around"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .8-1 1.5v.4"/><circle class="fill" cx="12" cy="16.8" r="1.1"/></svg></button>
+  </nav>
+</header>
+
+<main class="stage" id="play">
+  <div class="frame" id="frame">
+    <canvas id="world" aria-label="The world. Drag to paint the selected element."></canvas>
+    <canvas id="overlay"></canvas>
+  </div>
+  <section class="banner" id="banner" hidden aria-live="polite">
+    <div class="head"><h2 id="chTitle"></h2><span class="day" id="chDay"></span></div>
+    <p id="chText"></p>
+    <div class="meta">
+      <span>Elements <span class="pips" id="chPips"></span> <b id="chUsed">0</b>/<b id="chLimit">3</b></span>
+      <span>Grains <b id="chInk">0</b></span>
+      <span id="chProgress"></span>
+    </div>
+    <div class="result" id="chResult" hidden></div>
+    <div class="row">
+      <button class="btn primary" id="chShare" hidden>Share result</button>
+      <button class="btn" id="chReset">Start over</button>
+      <button class="btn opt" id="chStats">Streak</button>
+      <button class="btn opt" id="chMin" aria-pressed="false">Hide text</button>
+      <button class="btn" id="chExit">Back to sandbox</button>
+    </div>
+  </section>
+  <div class="perf" id="perf" hidden></div>
+</main>
+
+<footer class="dock" id="dock">
+  <div class="palette" id="palette" role="radiogroup" aria-label="Elements and tools"></div>
+  <div class="controls" id="controls">
+    <label class="brush" title="Brush size ([ and ])"><span class="lbl">Brush</span><input type="range" id="brush" min="1" max="16" value="3" aria-label="Brush size"><output id="brushOut">3</output></label>
+    <button class="btn" id="playBtn" aria-pressed="false" title="Pause (Space)"><svg viewBox="0 0 24 24" aria-hidden="true" id="playIcon"><path class="fill" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg><span class="lbl" id="playLbl">Pause</span></button>
+    <button class="btn" id="stepBtn" title="Step one tick (.)"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fill" d="M6 5l9 7-9 7z"/><path d="M18 5v14"/></svg><span class="lbl">Step</span></button>
+    <button class="btn" id="slowBtn" aria-pressed="false" title="Slow motion, a quarter speed (S)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.5"/><path d="M12 13V8.5M12 13l3 2M9.5 2.5h5"/></svg><span class="lbl">Slow-mo</span></button>
+    <button class="btn" id="heatBtn" aria-pressed="false" title="Show temperature (H)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13.5V5a2 2 0 1 1 4 0v8.5a4 4 0 1 1-4 0z"/><path d="M12 10v6"/></svg><span class="lbl">Heat view</span></button>
+    <button class="btn" id="infoBtn" title="What's really happening (I)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><circle class="fill" cx="12" cy="7.8" r="1.1"/></svg><span class="lbl" id="infoLbl">About sand</span></button>
+    <span class="spacer"></span>
+    <button class="btn" id="clearBtn" title="Clear the world"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M10 7V4.5h4V7M6.5 7l1 13h9l1-13"/></svg><span class="lbl" id="clearLbl">Clear</span></button>
+  </div>
+</footer>
+
+<dialog class="fs-dlg" id="infoDlg" aria-labelledby="infoTitle">
+  <div class="dlg">
+    <div class="dlg-head"><h2 id="infoTitle"><span class="sw-big" id="infoSw"></span><span id="infoName"></span></h2><button class="btn close" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="dlg-body">
+      <dl class="facts" id="infoFacts"></dl>
+      <section class="real"><h3>What's really happening</h3><div id="infoReal"></div></section>
+      <section><h3>In this world</h3><p id="infoRule"></p></section>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="fs-dlg" id="galleryDlg" aria-labelledby="galleryTitle">
+  <div class="dlg">
+    <div class="dlg-head"><h2 id="galleryTitle">Gallery</h2><button class="btn close" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="dlg-body">
+      <section>
+        <h3>Save this world</h3>
+        <form class="form-row" id="saveForm"><input id="saveName" maxlength="40" placeholder="Name it" aria-label="Name for this world"><button class="btn primary" type="submit">Save</button></form>
+      </section>
+      <section><h3>Your worlds</h3><div class="cards" id="savesList"></div></section>
+      <section><h3>Examples</h3><div class="cards" id="examplesList"></div></section>
+      <section>
+        <h3>Open a code</h3>
+        <form id="codeForm" style="display:grid;gap:6px"><textarea id="codeInput" placeholder="Paste a Falling Sand link or code (starts FS1.)" aria-label="Code or link"></textarea><div><button class="btn" type="submit">Open</button></div></form>
+      </section>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="fs-dlg" id="statsDlg" aria-labelledby="statsTitle">
+  <div class="dlg">
+    <div class="dlg-head"><h2 id="statsTitle">Daily puzzle</h2><button class="btn close" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="dlg-body">
+      <div class="stats-row" id="statsRow"></div>
+      <p class="empty-note">A new puzzle every day at midnight UTC, the same one for everybody. Fewest different elements wins, then fewest grains. Heat and Cool count as elements.</p>
+    </div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status"></div>
+<div class="tour-ring" id="tourRing" hidden></div>
+<div class="tour" id="tour" hidden role="dialog" aria-labelledby="tourTitle">
+  <h2 id="tourTitle"></h2>
+  <p id="tourText"></p>
+  <div class="row"><span id="tourStep"></span><button class="btn" id="tourSkip">Skip tour</button><button class="btn primary" id="tourNext">Next</button></div>
+</div>
+
+</div>
+
+<script src="sim.js"></script>
+<script src="daily.js"></script>
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const F = FS;
+const TPS = 60;                 // simulation ticks per second at normal speed
+const SLOW = 0.25;              // slow motion runs at a quarter of that
+const MAX_TICKS_PER_FRAME = 4;  // a slow device runs the world slower rather than skipping ticks
+const LS = 'fs-';               // every localStorage key starts with this
+
+/* ================= Elements as the palette shows them ================= */
+const PALETTE = [F.SAND, F.WATER, F.SALT, F.BRINE, F.ICE, F.STONE, F.METAL, F.WOOD, F.PLANT, F.SEED, F.OIL, F.FIRE, F.LAVA,
+  F.STEAM, F.SMOKE, F.ACID, F.GUNPOWDER, F.GLASS, F.RUST, F.CLONE, F.VOID, 'sep', F.HEAT, F.COOL, F.ERASE];
+const TOOLS = {
+  [F.HEAT]: { name: 'Heat', svg: '<path d="M12 3c1 3 4 4.5 4 9a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 0-8z"/>' },
+  [F.COOL]: { name: 'Cool', svg: '<path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 6.5l2.5-2M9.5 19.5 12 17.5l2.5 2"/>' },
+  [F.ERASE]: { name: 'Erase', svg: '<path d="M14.5 4.5l5 5-9 9h-5l-2-2a1.5 1.5 0 0 1 0-2.1z"/><path d="M10.5 18.5H20M9 10l5 5"/>' },
+};
+const nameOf = (el) => (TOOLS[el] ? TOOLS[el].name : F.DEFS[el].name);
+const hex = (c) => '#' + c.toString(16).padStart(6, '0');
+
+/* What's really happening, element by element. "real" is the science; "rule"
+   is what this little world actually does, so nobody mistakes one for the other. */
+const INFO = {
+  [F.SAND]: { real: ['Sand is tiny grains of rock, mostly quartz (silicon dioxide). A heap of it is half solid, half liquid: grains roll until the slope reaches the angle of repose, around 30–35°, then stop.', 'Glass is made by melting sand. Pure silica melts at about 1,700 °C; window glass adds soda and lime so it melts nearer 1,000–1,500 °C.'], rule: 'Falls and slides off heaps. A single grain of quartz (2,650 kg/m³) is denser than every liquid here, even lava, just, so it sinks slowly into a lava pool. Held above 1,000 °C it fuses into glass.' },
+  [F.WATER]: { real: ['Water needs more energy to warm up than almost anything else (a high heat capacity), which is why the sea stays cool on a hot day and a pan of water takes so long to boil.', 'It boils at 100 °C and freezes at 0 °C at sea level. Unusually, it expands as it freezes, which is why ice floats.'], rule: 'Flows and spreads up to five cells a tick. Boils at 100 °C and freezes at 0 °C, and either way it sits at that temperature soaking up (or giving out) latent heat before it changes: watch it in heat view. Dissolves salt into salt water, puts out fire, and flash-boils on lava, quenching it to stone or glass.' },
+  [F.SALT]: { real: ['Table salt is sodium chloride. Dissolved salt gets in the way of water molecules trying to line up into ice, so salt water freezes colder: as low as about −21 °C for fully saturated brine.', 'That is why roads are salted in winter, and why salt stops working in a really hard frost.'], rule: 'A powder. Touching fresh water, it dissolves and the water becomes salt water. Touching ice, it turns the ice to brine, which only works while the ice is warmer than −21 °C, because colder brine freezes straight back.' },
+  [F.BRINE]: { real: ['Salt water is denser than fresh water, so it sinks beneath it and the two can sit in layers without mixing for a long time (a halocline). Rivers meeting the sea do this.', 'It boils a little hotter than fresh water and freezes much colder. When sea water does freeze, the ice crystals push the salt out (brine rejection), so sea ice is nearly fresh.'], rule: 'Sinks under fresh water. Boils at 105 °C, leaving salt crystals behind. Freezes below −21 °C into ice and salt. Rusts iron about seven times faster than fresh water, and withers plants.' },
+  [F.ICE]: { real: ['When water freezes its molecules lock into an open hexagonal lattice, about 9% less dense than liquid water, so ice floats: 917 kg/m³ against 1,000.', 'Melting takes a lot of energy without warming the ice at all (latent heat). Ice sitting at 0 °C has to soak up heat for a long while before it is all water.'], rule: 'Falls straight down without sliding, so it stacks in blocks, and floats on water. Melts above 0 °C, but only after soaking up as much heat as would warm the same water by 80 °C. Salt melts it down to −21 °C.' },
+  [F.STONE]: { real: ['Rock stores heat well but passes it on slowly. Most rocks begin melting somewhere between 700 and 1,250 °C, depending on what minerals they hold.', 'Acids attack rock too: acid rain slowly dissolves limestone and marble.'], rule: 'Stays where you put it. Melts back to lava above 1,250 °C. Acid eats it, slowly.' },
+  [F.METAL]: { real: ['Metals carry heat brilliantly because some of their electrons are free to move through the whole lump and carry energy with them. Touch metal and wood at the same temperature: the metal feels colder because it pulls heat from your hand faster.', 'Iron melts at 1,538 °C, hotter than lava, so lava can heat it to glowing but not melt it.'], rule: 'Stays put and conducts heat faster than anything else here (try it in heat view). Rusts where it touches water, far faster in salt water. Acid dissolves it.' },
+  [F.WOOD]: { real: ['Wood doesn\'t burn directly. Heat breaks it down into flammable gases (pyrolysis), and those burn in air. That is why fire needs oxygen, why a buried log only smoulders, and why it lights at around 300 °C.', 'Wood is also a good insulator, which is why pan handles are made of it.'], rule: 'Stays put. Above 300 °C, wherever it touches air, it throws out flame, keeps itself hot and is slowly used up. Wood with no air next to it won\'t burn. Water cools it below its ignition point and puts it out.' },
+  [F.PLANT]: { real: ['Plants pull water up from their roots and use sunlight to make sugar and wood from water and carbon dioxide.', 'Salt draws the water out of plant cells by osmosis, which is why salted ground stays bare.'], rule: 'Drinks fresh water next to it and grows into it. Growing tips reach upward and now and then branch. Salt water withers it. Burns above 350 °C.' },
+  [F.SEED]: { real: ['A seed is a sleeping plant with a packed lunch. Water wakes it: it soaks in, the seed swells, and enzymes start turning stored food into growth (germination).'], rule: 'Falls like a grain. Once it is resting on something with fresh water touching it, it sprouts a shoot that grows upward. Salt water won\'t wake it.' },
+  [F.OIL]: { real: ['Oil is lighter than water (around 870 kg/m³) and doesn\'t mix with it, so it floats. Its vapour lights at a few hundred degrees.', 'Never throw water on an oil fire: the water sinks under the burning oil, flash-boils, and the expanding steam hurls burning oil upward.'], rule: 'Floats on water. Lights at 250 °C and burns fast. Pour water on burning oil here and watch the steam come up through it.' },
+  [F.FIRE]: { real: ['A flame isn\'t a substance, it\'s a process: hot glowing gas where fuel is reacting with oxygen. Take away any side of the fire triangle (heat, fuel or oxygen) and it goes out.', 'The colour comes from glowing soot. Yellow flames are cooler and sootier than blue ones.'], rule: 'Fire is very hot (900 °C) and lasts only a moment. On its own it flickers out; it spreads only by heating fuel next to it past its ignition point. Water puts it out.' },
+  [F.LAVA]: { real: ['Lava is molten rock, usually between 700 and 1,200 °C. Its colour is its temperature: like anything hot, it glows, dull red from about 500 °C (the Draper point) through orange to yellow-white.', 'As the surface cools it darkens and forms a black crust while the inside stays molten.'], rule: 'Thick and slow. Its glow shows its real temperature, and it darkens as it cools. Cooling slowly, it turns to stone below 700 °C. Quenched by water it cools too fast for crystals to form, and more than half sets as volcanic glass (obsidian).' },
+  [F.STEAM]: { real: ['Steam is water as an invisible gas. One litre of water makes about 1,700 litres of steam at boiling point.', 'The white cloud over a kettle is not steam: it is tiny droplets that have already condensed in the cooler air.'], rule: 'Rises and slowly loses heat to the air. Below 100 °C it condenses back into water drops, so steam trapped under a ceiling rains back down.' },
+  [F.SMOKE]: { real: ['Smoke is tiny bits of unburnt carbon and tar carried along by hot gas. It rises because hot air is less dense than the cool air around it.'], rule: 'Rises, drifts and fades away.' },
+  [F.ACID]: { real: ['Strong acids hand out hydrogen ions that tear apart metals, minerals and living tissue, giving off heat as they react.', 'Glass is silica, already fully bonded into a tight network that ordinary acids can\'t break. That is why labs keep acid in glass bottles. (Hydrofluoric acid is the one that can etch glass.)'], rule: 'Dissolves almost everything it touches, warming up and getting used up as it goes. It never touches glass, and it mixes harmlessly with water here.' },
+  [F.GUNPOWDER]: { real: ['Black powder is charcoal and sulfur (the fuel) mixed with saltpetre, which carries its own oxygen. Because it doesn\'t need air, it burns all at once, and the sudden rush of hot gas is the bang.'], rule: 'Goes off at 280 °C, even buried, since it needs no air. Each grain throws loose things outward, fills the space with flame and sets off its neighbours.' },
+  [F.GLASS]: { real: ['Glass is a solid with the jumbled structure of a liquid: when melted sand cools quickly, its atoms don\'t have time to line up into crystals. Obsidian is lava that cooled that fast.', 'It shrugs off almost every acid.'], rule: 'Stays put. Conducts heat poorly. Acid can\'t touch it. Make your own by heating sand past 1,000 °C, or by quenching lava in water.' },
+  [F.RUST]: { real: ['Rust is iron oxide, made when iron, water and oxygen react together. It takes up more room than the iron it came from and flakes off, exposing fresh metal, so rusting keeps going.', 'Salt speeds it up a lot: dissolved salt makes water conduct electricity, and rusting is an electrochemical reaction.'], rule: 'A crumbly powder that falls away from the metal it came from.' },
+  [F.CLONE]: { real: ['Not real physics, just a sandbox convenience: a tap that never runs dry.'], rule: 'Copies the first thing that touches it, then keeps making more of it into the air around it.' },
+  [F.VOID]: { real: ['Not real either: a drain to anywhere.'], rule: 'Deletes whatever touches it.' },
+  [F.HEAT]: { real: ['Temperature is how fast atoms are jiggling. Heat flows from hotter to colder until they match. How fast depends on the materials: metal passes it on quickly, wood and air slowly.'], rule: 'Warms everything under the brush, like a blowtorch. Turn on Heat view to watch the warmth spread out through the world.' },
+  [F.COOL]: { real: ['Cold is just less heat. Freezing something means taking heat away faster than its surroundings can put it back.'], rule: 'Cools everything under the brush. Freeze a pond, or set salt water against fresh and see which freezes first.' },
+  [F.ERASE]: { real: ['Everything here is made of the same cells: erasing turns them back into air at room temperature.'], rule: 'Removes whatever is under the brush. (On a computer, the right mouse button erases too.)' },
+};
+
+/* ================= Storage ================= */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(LS + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(LS + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+};
+const settings = Object.assign({ el: F.SAND, brush: 3, heat: false }, store.get('settings', {}));
+const saveSettings = () => store.set('settings', { el: selected, brush: brush, heat: heatView });
+
+/* ================= State ================= */
+let W = 0, H = 0;
+let selected = typeof settings.el === 'number' && (settings.el < F.NTYPES || TOOLS[settings.el]) ? settings.el : F.SAND;
+let brush = Math.max(1, Math.min(16, settings.brush | 0 || 3));
+let heatView = !!settings.heat;
+let paused = false, slow = false, stepQueued = 0;
+let mode = 'sandbox';           // or 'daily'
+let daily = null;               // the puzzle being played
+let sandboxStash = null;        // the sandbox world, put aside while a puzzle is open
+let buf = null, inFlight = false, acc = 0, lastNow = performance.now();
+let lastFrame = null;           // the latest reply from the engine
+const paths = [];               // brush strokes waiting to go to the engine
+const pointer = { down: false, id: -1, x: -1, y: -1, over: false, el: F.SAND, sx: 0, sy: 0 };
+const perfStats = { fps: 60, frame: 16.7, step: 0, render: 0, ticks: 0, rtt: 0 };
+let showPerf = /[?&#]perf\b/.test(location.search + location.hash);
+
+/* ================= The engine (a worker, or the page itself) ================= */
+let worker = null, localHandle = null, engineSent = 0;
+const snapshotWaiters = new Map();
+function useLocalEngine() {
+  if (localHandle) return;
+  worker = null;
+  localHandle = F.createEngine((msg) => setTimeout(() => onEngine(msg), 0));
+}
+function send(msg, transfer) {
+  engineSent++;
+  if (worker) worker.postMessage(msg, transfer || []);
+  else localHandle(msg);
+}
+try {
+  worker = new Worker('worker.js');
+  worker.onmessage = (e) => onEngine(e.data);
+  worker.onerror = (e) => {
+    // A worker that fails to start (opened from a file, say) falls back to the page.
+    if (e && e.preventDefault) e.preventDefault();
+    console.warn('Falling Sand: worker failed, running on the page instead.');
+    const stash = lastLoad; useLocalEngine(); inFlight = false; buf = null;
+    if (stash) send(stash);
+  };
+} catch (e) { useLocalEngine(); }
+let lastLoad = null;   // the last world sent, so a fallback engine can start from it
+function loadWorld(msg) {
+  W = msg.w; H = msg.h;
+  lastLoad = msg;
+  send(msg);
+  buf = null; inFlight = false;
+  fit();
+}
+function snapshot(withTemp) {
+  return new Promise((resolve) => {
+    const id = Math.random().toString(36).slice(2);
+    snapshotWaiters.set(id, resolve);
+    send({ cmd: 'snapshot', id, withTemp: !!withTemp });
+  });
+}
+function onEngine(m) {
+  if (m.type === 'snapshot') {
+    const r = snapshotWaiters.get(m.id); snapshotWaiters.delete(m.id);
+    if (r) r(m);
+    return;
+  }
+  if (m.type !== 'frame') return;
+  inFlight = false;
+  if (benchRun) { benchRun(m); return; }
+  if (m.w !== W || m.h !== H) { buf = null; return; }   // a stale frame from before a resize or load
+  buf = m.buf;
+  ctx.putImageData(new ImageData(new Uint8ClampedArray(buf), W, H), 0, 0);
+  lastFrame = m;
+  perfStats.step = m.perf.step; perfStats.render = m.perf.render; perfStats.ticks = m.ticks;
+  perfStats.rtt = performance.now() - sentAt;
+  if (mode === 'daily' && daily) dailyFrame(m);
+  updateReadout(m.probe);
+}
+
+/* ================= Sizing ================= */
+const world = $('world'), overlay = $('overlay'), frameEl = $('frame');
+const ctx = world.getContext('2d', { alpha: false });
+const octx = overlay.getContext('2d');
+let scale = 1;
+function stageBox() {
+  const r = $('play').getBoundingClientRect(), b = $('banner');
+  const bh = b.hidden ? 0 : b.getBoundingClientRect().height + 8;
+  return { w: Math.max(100, r.width - 16), h: Math.max(100, r.height - 16 - bh) };
+}
+/** How big a fresh sandbox should be: cells about 3 CSS px on a phone and 4
+    on a bigger screen, never more than 90,000 cells. */
+function sandboxSize() {
+  const { w, h } = stageBox();
+  const phone = Math.min(innerWidth, innerHeight) < 600;
+  let px = phone ? 3 : 4, cw, ch;
+  for (;;) { cw = Math.floor(w / px); ch = Math.floor(h / px); if (cw * ch <= 90000) break; px += 0.5; }
+  return { w: Math.max(60, Math.min(600, cw)), h: Math.max(60, Math.min(600, ch)) };
+}
+function fit() {
+  if (!W) return;
+  const { w, h } = stageBox();
+  scale = Math.min(w / W, h / H);
+  const cw = Math.floor(W * scale), ch = Math.floor(H * scale);
+  frameEl.style.width = cw + 'px'; frameEl.style.height = ch + 'px';
+  if (world.width !== W || world.height !== H) { world.width = W; world.height = H; ctx.fillStyle = '#0c0e14'; ctx.fillRect(0, 0, W, H); }
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  overlay.width = Math.round(cw * dpr); overlay.height = Math.round(ch * dpr);
+  octx.setTransform(dpr * cw / W, 0, 0, dpr * ch / H, 0, 0);
+  if (tourAt >= 0) placeTourRing(TOUR[tourAt]);
+}
+/* On thievery.co.uk the site puts its bar across the top of this page and,
+   on a phone, a tab bar along the bottom. The app is fitted between them;
+   standalone there are neither and both measure 0. */
+function measureChrome() {
+  const bar = document.querySelector('.site-bar');
+  const top = bar ? Math.max(0, Math.round(bar.getBoundingClientRect().bottom)) : 0;
+  const tabs = bar && bar.querySelector('.menu-nav');
+  const bottom = tabs && getComputedStyle(tabs).position === 'fixed' ? Math.max(0, Math.round(window.innerHeight - tabs.getBoundingClientRect().top)) : 0;
+  const root = document.documentElement.style;
+  root.setProperty('--fs-top', top + 'px');
+  root.setProperty('--fs-bottom', bottom + 'px');
+  // The host's bars already keep clear of the phone's notch and home bar.
+  if (bar) root.setProperty('--fs-safe-top', '0px'); else root.removeProperty('--fs-safe-top');
+  if (bottom) root.setProperty('--fs-safe-bottom', '0px'); else root.removeProperty('--fs-safe-bottom');
+}
+measureChrome();
+window.addEventListener('resize', () => { measureChrome(); fit(); });
+window.addEventListener('load', () => { measureChrome(); fit(); });
+if (window.ResizeObserver && document.querySelector('.site-bar')) new ResizeObserver(() => { measureChrome(); fit(); }).observe(document.querySelector('.site-bar'));
+
+/* ================= The loop ================= */
+let sentAt = 0, fpsLast = performance.now(), fpsFrames = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.1, Math.max(0, (now - lastNow) / 1000));
+  perfStats.frame += ((now - lastNow) - perfStats.frame) * 0.05;
+  lastNow = now;
+  fpsFrames++;
+  if (now - fpsLast > 500) { perfStats.fps = fpsFrames * 1000 / (now - fpsLast); fpsFrames = 0; fpsLast = now; if (showPerf) drawPerf(); }
+  if (!paused) acc += dt * TPS * (slow ? SLOW : 1);
+  drawOverlay();
+  if (inFlight || !W || benchRun) return;
+  let ticks = Math.floor(acc);
+  if (ticks > MAX_TICKS_PER_FRAME) ticks = MAX_TICKS_PER_FRAME;
+  acc -= ticks;
+  if (acc > MAX_TICKS_PER_FRAME) acc = MAX_TICKS_PER_FRAME;
+  if (stepQueued) { ticks += stepQueued; stepQueued = 0; }
+  if (pointer.down) queueStroke();
+  if (!buf || buf.byteLength !== W * H * 4) buf = new ArrayBuffer(W * H * 4);
+  const msg = {
+    cmd: 'frame', ticks, buf, heat: heatView,
+    paints: paths.splice(0),
+    probe: pointer.over || pointer.down ? [pointer.x | 0, pointer.y | 0] : null,
+    goal: mode === 'daily' && daily && daily.p.goal ? daily.p.goal : null,
+  };
+  inFlight = true; sentAt = performance.now();
+  const b = buf; buf = null;
+  send(msg, [b]);
+}
+
+/* ================= Painting ================= */
+function cellAt(e) {
+  const r = overlay.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H };
+}
+function queueStroke() {
+  // One segment from where the brush was last sent to where it is now (or a dab if it hasn't moved).
+  paths.push({ x0: pointer.sx, y0: pointer.sy, x1: pointer.x, y1: pointer.y, r: brush - 0.5, el: pointer.el, skipFirst: false });
+  pointer.sx = pointer.x; pointer.sy = pointer.y;
+}
+overlay.addEventListener('pointerdown', (e) => {
+  if (pointer.down) return;
+  e.preventDefault();
+  const c = cellAt(e);
+  let el = selected;
+  if (e.button === 2) { if (mode === 'daily') return; el = F.ERASE; }
+  else if (e.button !== 0) return;
+  if (mode === 'daily' && daily && daily.state !== 'playing') { toast(daily.state === 'won' ? 'Solved! Start over to try for a better score.' : 'Start over to try again.'); return; }
+  pointer.down = true; pointer.id = e.pointerId; pointer.el = el;
+  pointer.x = pointer.sx = c.x; pointer.y = pointer.sy = c.y;
+  overlay.setPointerCapture(e.pointerId);
+  tourDid('paint');
+});
+overlay.addEventListener('pointermove', (e) => {
+  const c = cellAt(e);
+  pointer.over = true;
+  if (pointer.down && e.pointerId === pointer.id) {
+    // Long fast drags send their pieces separately so curves stay curves.
+    if (Math.hypot(c.x - pointer.sx, c.y - pointer.sy) > Math.max(3, brush)) { pointer.x = c.x; pointer.y = c.y; queueStroke(); }
+  }
+  pointer.x = c.x; pointer.y = c.y;
+});
+const endPointer = (e) => {
+  if (!pointer.down || e.pointerId !== pointer.id) return;
+  queueStroke();
+  pointer.down = false; pointer.id = -1;
+  if (e.pointerType !== 'mouse') pointer.over = false;
+};
+overlay.addEventListener('pointerup', endPointer);
+overlay.addEventListener('pointercancel', endPointer);
+overlay.addEventListener('pointerleave', (e) => { if (!pointer.down && e.pointerType === 'mouse') pointer.over = false; });
+overlay.addEventListener('contextmenu', (e) => e.preventDefault());
+overlay.addEventListener('wheel', (e) => { e.preventDefault(); setBrush(brush + (e.deltaY < 0 ? 1 : -1)); }, { passive: false });
+
+function drawOverlay() {
+  if (!W) return;
+  octx.save(); octx.setTransform(1, 0, 0, 1, 0, 0); octx.clearRect(0, 0, overlay.width, overlay.height); octx.restore();
+  const lw = 1 / scale;
+  if (mode === 'daily' && daily) {
+    octx.lineWidth = 1.5 * lw;
+    octx.setLineDash([4 * lw, 3 * lw]);
+    octx.strokeStyle = daily.state === 'won' ? '#86d99b' : 'rgba(233,183,92,0.9)';
+    for (const o of daily.p.overlay) {
+      if (o.rect) { const [x0, y0, x1, y1] = o.rect; octx.strokeRect(x0, y0, x1 - x0 + 1, y1 - y0 + 1); }
+      if (o.row !== undefined) { octx.beginPath(); octx.moveTo(0, o.row + 0.5); octx.lineTo(W, o.row + 0.5); octx.stroke(); }
+    }
+    octx.setLineDash([]);
+  }
+  if (pointer.over || pointer.down) {
+    octx.lineWidth = 1.2 * lw;
+    octx.strokeStyle = 'rgba(255,255,255,0.75)';
+    octx.beginPath(); octx.arc(pointer.x, pointer.y, Math.max(0.6, brush - 0.5), 0, Math.PI * 2); octx.stroke();
+    octx.strokeStyle = 'rgba(0,0,0,0.6)';
+    octx.beginPath(); octx.arc(pointer.x, pointer.y, Math.max(0.6, brush - 0.5) + lw * 1.2, 0, Math.PI * 2); octx.stroke();
+  }
+}
+
+/* ================= Readout ================= */
+const fmtT = (T) => (T < -0.5 ? '−' : '') + Math.abs(Math.round(T)).toLocaleString('en-GB') + ' °C';
+function updateReadout(probe) {
+  const ro = $('readout');
+  let s = '';
+  if (probe) {
+    const name = probe.t === F.EMPTY ? 'Air' : F.DEFS[probe.t].name + (probe.c ? ` (copying ${F.DEFS[probe.c].name.toLowerCase()})` : '');
+    s = `<b>${name}</b> · ${fmtT(probe.T)}`;
+  } else if (paused) s = 'Paused';
+  else if (slow) s = 'Slow motion';
+  if (paused && probe) s += ' · paused';
+  if (ro._s !== s) { ro.innerHTML = s; ro._s = s; }
+}
+function drawPerf() {
+  const p = perfStats, el = $('perf');
+  el.textContent = `${W}×${H} = ${(W * H).toLocaleString('en-GB')} cells · ${worker ? 'worker' : 'page'}\n` +
+    `tick ${p.step.toFixed(2)} ms · draw ${p.render.toFixed(2)} ms\n` +
+    `frame ${p.frame.toFixed(1)} ms · ${p.fps.toFixed(0)} fps · ${p.ticks} tick/frame`;
+}
+/* A benchmark that doesn't depend on the screen refreshing: it drives whole
+   frames back to back (send, step, draw in the worker, hand back, put on the
+   canvas) and reports the time per frame. From the console:
+   await __fs.bench(240, 1)  →  frames, ticks per frame. */
+let benchRun = null;
+async function bench(frames = 240, ticksPer = 1) {
+  while (inFlight) await new Promise((r) => setTimeout(r, 5));
+  const times = [], steps = [], draws = [];
+  let b = new ArrayBuffer(W * H * 4);
+  for (let k = 0; k < frames; k++) {
+    const t0 = performance.now();
+    const m = await new Promise((resolve) => { benchRun = resolve; send({ cmd: 'frame', ticks: ticksPer, buf: b, heat: heatView, paints: [] }, [b]); });
+    ctx.putImageData(new ImageData(new Uint8ClampedArray(m.buf), W, H), 0, 0);
+    b = m.buf; lastFrame = m;
+    times.push(performance.now() - t0); steps.push(m.perf.last / ticksPer); draws.push(m.perf.render);
+  }
+  benchRun = null;
+  const q = (a, p) => { const s = a.slice().sort((x, y) => x - y); return +s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(2); };
+  const counts = lastFrame ? lastFrame.counts.reduce((n, c, t) => n + (t ? c : 0), 0) : 0;
+  return { cells: W * H, size: [W, H], filled: counts, engine: worker ? 'worker' : 'page', ticksPerFrame: ticksPer,
+    frameMedian: q(times, 0.5), frameP95: q(times, 0.95), tickMedian: q(steps, 0.5), tickP95: q(steps, 0.95), drawMedian: q(draws, 0.5) };
+}
+window.__fs = { perf: perfStats, bench, get size() { return [W, H]; } };
+
+/* ================= Palette and controls ================= */
+function swatchStyle(el) {
+  const c = F.DEFS[el].color, r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
+  const d = (k) => `rgb(${Math.min(255, r * k) | 0},${Math.min(255, g * k) | 0},${Math.min(255, b * k) | 0})`;
+  if (el === F.LAVA) return 'background: linear-gradient(160deg,#ffd060,#ff6a1a 55%,#7a1d08)';
+  if (el === F.FIRE) return 'background: linear-gradient(0deg,#ff4d1a,#ffb52e 60%,#ffe9a0)';
+  if (el === F.CLONE) return 'background: repeating-linear-gradient(45deg,#d6b23a 0 4px,#8a7322 4px 8px)';
+  if (el === F.VOID) return 'background: radial-gradient(circle,#000 30%,#5a2a8a)';
+  return `background: linear-gradient(135deg, ${d(1.15)} 0 30%, ${d(1)} 30% 65%, ${d(0.85)} 65%)`;
+}
+const paletteEl = $('palette');
+for (const el of PALETTE) {
+  if (el === 'sep') { const s = document.createElement('span'); s.className = 'sep'; paletteEl.appendChild(s); continue; }
+  const b = document.createElement('button');
+  b.className = 'chip' + (TOOLS[el] ? ' tool' : '');
+  b.type = 'button'; b.setAttribute('role', 'radio'); b.dataset.el = el;
+  b.innerHTML = TOOLS[el] ? `<span class="sw"><svg viewBox="0 0 24 24" aria-hidden="true">${TOOLS[el].svg}</svg></span>${TOOLS[el].name}` : `<span class="sw" style="${swatchStyle(el)}"></span>${F.DEFS[el].name}`;
+  b.title = TOOLS[el] ? TOOLS[el].name : F.DEFS[el].name + ' (double-click to learn about it)';
+  b.addEventListener('click', () => select(el));
+  b.addEventListener('dblclick', () => openInfo(el));
+  paletteEl.appendChild(b);
+}
+function select(el) {
+  selected = el;
+  for (const c of paletteEl.querySelectorAll('.chip')) c.setAttribute('aria-checked', String(+c.dataset.el === el));
+  $('infoLbl').textContent = 'About ' + nameOf(el).toLowerCase();
+  saveSettings();
+  tourDid('pick');
+}
+paletteEl.addEventListener('keydown', (e) => {
+  if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+  const chips = [...paletteEl.querySelectorAll('.chip:not(:disabled)')];
+  const i = chips.findIndex((c) => +c.dataset.el === selected);
+  const n = chips[(i + (e.key === 'ArrowRight' ? 1 : -1) + chips.length) % chips.length];
+  if (n) { n.focus(); select(+n.dataset.el); e.preventDefault(); }
+});
+function setBrush(v) {
+  brush = Math.max(1, Math.min(16, v | 0));
+  $('brush').value = brush; $('brushOut').textContent = brush;
+  saveSettings();
+}
+$('brush').addEventListener('input', (e) => setBrush(+e.target.value));
+function setPaused(p) {
+  paused = p;
+  $('playBtn').setAttribute('aria-pressed', String(p));
+  $('playLbl').textContent = p ? 'Play' : 'Pause';
+  $('playBtn').title = p ? 'Play (Space)' : 'Pause (Space)';
+  $('playIcon').innerHTML = p ? '<path class="fill" d="M7 5l12 7-12 7z"/>' : '<path class="fill" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>';
+  if (!p) acc = 0;
+  updateReadout(null);
+}
+$('playBtn').addEventListener('click', () => setPaused(!paused));
+$('stepBtn').addEventListener('click', () => { if (!paused) setPaused(true); stepQueued++; });
+function setSlow(s) { slow = s; $('slowBtn').setAttribute('aria-pressed', String(s)); acc = 0; }
+$('slowBtn').addEventListener('click', () => setSlow(!slow));
+function setHeat(h) { heatView = h; $('heatBtn').setAttribute('aria-pressed', String(h)); saveSettings(); tourDid('heat'); }
+$('heatBtn').addEventListener('click', () => setHeat(!heatView));
+$('infoBtn').addEventListener('click', () => openInfo(selected));
+let clearArmed = 0;
+$('clearBtn').addEventListener('click', () => {
+  // Two taps, so a stray one can't wipe an afternoon's work.
+  if (performance.now() - clearArmed < 2500) {
+    clearArmed = 0; $('clearBtn').classList.remove('danger-armed'); $('clearLbl').textContent = 'Clear';
+    if (mode === 'daily') { resetDaily(); return; }
+    send({ cmd: 'clear' });
+    history.replaceState(null, '', location.pathname + location.search);
+    return;
+  }
+  clearArmed = performance.now();
+  $('clearBtn').classList.add('danger-armed'); $('clearLbl').textContent = 'Tap again';
+  setTimeout(() => { if (clearArmed && performance.now() - clearArmed >= 2400) { clearArmed = 0; $('clearBtn').classList.remove('danger-armed'); $('clearLbl').textContent = 'Clear'; } }, 2600);
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.target.closest('input, textarea, dialog') || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key;
+  if (k === ' ') { setPaused(!paused); e.preventDefault(); }
+  else if (k === '.' || k === 'n') { if (!paused) setPaused(true); stepQueued++; }
+  else if (k === 's') setSlow(!slow);
+  else if (k === 'h') setHeat(!heatView);
+  else if (k === 'i') openInfo(selected);
+  else if (k === '[') setBrush(brush - 1);
+  else if (k === ']') setBrush(brush + 1);
+  else if (k === 'p') { showPerf = !showPerf; $('perf').hidden = !showPerf; }
+  else if (/^[1-9]$/.test(k)) { const els = PALETTE.filter((x) => x !== 'sep'); const el = els[+k - 1]; if (el !== undefined && !isBanned(el)) select(el); }
+});
+
+/* ================= Info cards ================= */
+function openInfo(el) {
+  const info = INFO[el];
+  $('infoName').textContent = nameOf(el);
+  $('infoSw').setAttribute('style', TOOLS[el] ? 'display:none' : swatchStyle(el));
+  const facts = [];
+  if (!TOOLS[el] && el !== F.CLONE && el !== F.VOID) {
+    const d = F.DEFS[el];
+    facts.push(['State here', ['solid', 'powder', 'liquid', 'gas'][d.kind]]);
+    if (d.dens) facts.push([d.kind === 1 ? 'Density of a grain' : 'Density', d.dens >= 10 ? `${d.dens.toLocaleString('en-GB')} kg/m³` : `${d.dens} kg/m³`]);
+    facts.push(['Starts at', fmtT(d.t0)]);
+    if (d.freeze !== undefined) facts.push(['Freezes', 'below ' + fmtT(d.freeze)]);
+    if (d.melt !== undefined) facts.push(['Melts', 'above ' + fmtT(d.melt)]);
+    if (d.boil !== undefined) facts.push(['Boils', fmtT(d.boil)]);
+    if (d.solid !== undefined) facts.push(['Sets to stone', 'below ' + fmtT(d.solid)]);
+    if (d.condense !== undefined) facts.push(['Condenses', 'below ' + fmtT(d.condense)]);
+    if (d.glass !== undefined) facts.push(['Turns to glass', 'above ' + fmtT(d.glass)]);
+    if (d.ign !== undefined) facts.push([el === F.GUNPOWDER ? 'Explodes' : 'Ignites', 'at ' + fmtT(d.ign)]);
+    facts.push(['Passes heat', d.cond >= 0.15 ? 'very fast' : d.cond >= 0.08 ? 'well' : d.cond >= 0.04 ? 'slowly' : 'very slowly']);
+    if (d.kind !== 3) facts.push(['Heat capacity', d.cap >= 3.5 ? 'very high' : d.cap >= 2 ? 'high' : 'ordinary']);
+  }
+  $('infoFacts').innerHTML = facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+  $('infoFacts').hidden = !facts.length;
+  $('infoReal').innerHTML = info.real.map((t) => `<p>${t}</p>`).join('');
+  $('infoRule').textContent = info.rule;
+  $('infoDlg').showModal();
+}
+for (const d of document.querySelectorAll('dialog')) {
+  d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-close]')) d.close(); });
+}
+
+/* ================= Toast ================= */
+let toastTimer = 0;
+function toast(msg, ms = 2600) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), ms);
+}
+
+/* ================= Share codes =================
+   A world travels as a code: a 5-byte header (version, width, height), then
+   the cells as runs, each run being the element id (plus, for a cloner, what
+   it copies) and the run length as a varint, all squeezed with deflate
+   (CompressionStream) and written in URL-safe base64 after "FS1.". Temperatures
+   aren't kept: everything comes back at its usual temperature. */
+function b64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+function unb64(str) { str = str.replace(/-/g, '+').replace(/_/g, '/'); while (str.length % 4) str += '='; const s = atob(str); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+function packRuns(cells, life, w, h) {
+  const out = [1, w & 255, w >> 8, h & 255, h >> 8];
+  const n = w * h;
+  for (let i = 0; i < n;) {
+    const t = cells[i], c = t === F.CLONE ? life[i] : 0;
+    let j = i + 1;
+    while (j < n && cells[j] === t && (t !== F.CLONE || life[j] === c)) j++;
+    out.push(t); if (t === F.CLONE) out.push(c);
+    let len = j - i;
+    while (len >= 128) { out.push((len & 127) | 128); len >>>= 7; }
+    out.push(len);
+    i = j;
+  }
+  return Uint8Array.from(out);
+}
+function unpackRuns(bytes) {
+  if (bytes.length < 5 || bytes[0] !== 1) throw new Error('That code is from an unknown version.');
+  const w = bytes[1] | bytes[2] << 8, h = bytes[3] | bytes[4] << 8;
+  if (w < 16 || h < 16 || w > 1024 || h > 1024 || w * h > 250000) throw new Error('That world is an impossible size.');
+  const n = w * h, cells = new Uint8Array(n), life = new Uint8Array(n);
+  let i = 0, p = 5;
+  while (p < bytes.length) {
+    const t = bytes[p++];
+    if (t >= F.NTYPES) throw new Error('The code is damaged.');
+    const c = t === F.CLONE ? bytes[p++] : 0;
+    let len = 0, shift = 0, b;
+    do { b = bytes[p++]; if (b === undefined) throw new Error('The code is cut off.'); len |= (b & 127) << shift; shift += 7; } while (b & 128 && shift < 28);
+    if (i + len > n) throw new Error('The code is damaged.');
+    cells.fill(t, i, i + len); if (c) life.fill(c, i, i + len);
+    i += len;
+  }
+  if (i !== n) throw new Error('The code is cut off. Copy all of it and try again.');
+  return { w, h, cells, life };
+}
+async function encodeWorld(snap) {
+  const raw = packRuns(snap.cells, snap.life, snap.w, snap.h);
+  if ('CompressionStream' in window) {
+    const stream = new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+    return 'FS1.' + b64(new Uint8Array(await new Response(stream).arrayBuffer()));
+  }
+  return 'FS0.' + b64(raw);
+}
+async function decodeWorld(code) {
+  code = String(code).trim();
+  const m = /(?:^|[#&?]s=|^)(FS([01])\.([A-Za-z0-9_-]+))/.exec(code.replace(/\s+/g, ''));
+  if (!m) throw new Error('That doesn\'t look like a Falling Sand code. Codes start with FS1.');
+  let bytes;
+  try { bytes = unb64(m[3]); } catch (e) { throw new Error('The code is damaged. Copy it again from the start.'); }
+  if (m[2] === '1') {
+    if (!('DecompressionStream' in window)) throw new Error('This browser can\'t open compressed codes. Try a newer one.');
+    try {
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+    } catch (e) { throw new Error('The code is damaged or cut off. Copy all of it and try again.'); }
+  }
+  return unpackRuns(bytes);
+}
+function openWorld(dec) {
+  if (mode === 'daily') leaveDaily(false);
+  loadWorld({ cmd: 'load', w: dec.w, h: dec.h, type: dec.cells, life: dec.life, challenge: false });
+}
+async function shareWorld() {
+  if (mode === 'daily') { toast('Puzzles share a result instead, once solved.'); return; }
+  const snap = await snapshot();
+  const code = await encodeWorld(snap);
+  const url = location.origin + location.pathname + '#s=' + code;
+  history.replaceState(null, '', '#s=' + code);
+  const kb = (code.length / 1024).toFixed(1);
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try { await navigator.share({ title: 'Falling Sand', text: 'Look what I made in Falling Sand', url }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(url); toast(`Link copied (${kb} KB code)`); }
+  catch (e) { toast('The link is in the address bar: copy it from there.'); }
+}
+$('shareBtn').addEventListener('click', shareWorld);
+
+/* ================= Gallery: examples and saved worlds ================= */
+function thumbCanvas(cells, w, h) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const x = c.getContext('2d'), img = x.createImageData(w, h), px = new Uint32Array(img.data.buffer);
+  for (let i = 0; i < w * h; i++) {
+    const t = cells[i];
+    px[i] = t === F.LAVA ? 0xff2a7aff : t === F.FIRE ? 0xff30a0ff : F.PAL[t * F.SHADES + ((i * 7919) % F.SHADES)];
+  }
+  x.putImageData(img, 0, 0);
+  return c;
+}
+function thumbURL(cells, w, h) {
+  const src = thumbCanvas(cells, w, h), c = document.createElement('canvas');
+  const k = Math.min(1, 180 / w); c.width = Math.round(w * k); c.height = Math.round(h * k);
+  const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(src, 0, 0, c.width, c.height);
+  return c.toDataURL('image/png');
+}
+/* Built-in examples, laid out to fit whatever size the world is. */
+const EXAMPLES = [
+  { name: 'Volcano', sub: 'Erupts, builds its cone, plugs itself', build(g) {
+    const { w, h } = g, cx = w * 0.55 | 0, base = h - 4, peak = Math.max(h * 0.38 | 0, base - Math.round(w * 0.32));
+    g.rect(0, base, w - 1, h - 1, F.STONE);
+    for (let x = 0; x < w; x++) { const top = Math.round(peak + Math.abs(x - cx) * 1.15); if (top < base) g.rect(x, top, x, base, F.STONE); }
+    // The rock around a live conduit is itself near melting, so the lava in it stays molten.
+    g.T = 1000; g.rect(cx - 5, peak, cx + 5, base - 1, F.STONE); g.T = undefined;
+    g.T = 1200; g.rect(cx - 2, peak - 2, cx + 2, base - 6, F.LAVA); g.disc(cx, base - 12, 7, F.LAVA); g.T = undefined;
+    // Lava can't be pushed up a pipe here (there is no pressure in the rules), so a
+    // cloner in the crater stands in for the magma rising from below: it keeps erupting.
+    // It sits just above the summit so its lava always has somewhere to go: the flows
+    // crust over, pile up and build the cone higher, as real ones do.
+    g.rect(cx - 1, peak - 4, cx + 1, peak - 3, F.CLONE);
+    for (let x = cx - 1; x <= cx + 1; x++) { g.life[(peak - 4) * w + x] = F.LAVA; g.life[(peak - 3) * w + x] = F.LAVA; }
+    const lk = Math.round(w * 0.14);
+    g.rect(2, base - 12, lk, base - 1, F.WATER);
+    for (let x = cx + 14; x < w - 4; x += 5) { const top = Math.round(peak + Math.abs(x - cx) * 1.15); if (top < base - 2) { g.set(x, top - 1, F.SEED); g.set(x, top - 2, F.WATER); } }
+  } },
+  { name: 'Density column', sub: 'What floats on what', build(g) {
+    const { w, h } = g, x0 = w * 0.3 | 0, x1 = w * 0.7 | 0, y0 = h * 0.25 | 0, y1 = h - 4;
+    g.rect(x0 - 2, y0, x0 - 1, y1 + 1, F.GLASS); g.rect(x1 + 1, y0, x1 + 2, y1 + 1, F.GLASS); g.rect(x0 - 2, y1, x1 + 2, y1 + 1, F.GLASS);
+    const layer = (y1 - y0 - 6) / 5;
+    // Poured in the wrong order on purpose: watch them sort themselves out.
+    const order = [F.OIL, F.BRINE, F.WATER, F.LAVA, F.OIL];
+    order.forEach((t, k) => g.rect(x0, Math.round(y0 + 6 + k * layer), x1, Math.round(y0 + 6 + (k + 1) * layer) - 1, t === F.LAVA ? F.SAND : t));
+    g.rect(x0 + 4, y0 - 8, x0 + 12, y0 - 2, F.ICE); g.rect(x1 - 12, y0 - 8, x1 - 4, y0 - 2, F.SALT);
+  } },
+  { name: 'Hourglass', sub: 'Sand in glass', build(g) {
+    const { w, h } = g, cx = w / 2 | 0, top = 6, bot = h - 6, half = Math.min(w * 0.3, (bot - top) * 0.45) | 0, mid = (top + bot) / 2 | 0;
+    for (let y = top; y <= bot; y++) {
+      const f = Math.abs(y - mid) / (mid - top), r = Math.max(1, Math.round(half * f));
+      g.set(cx - r - 2, y, F.GLASS); g.set(cx - r - 1, y, F.GLASS); g.set(cx + r + 1, y, F.GLASS); g.set(cx + r + 2, y, F.GLASS);
+      if (y < mid - 2 && y > top + 4) g.rect(cx - r, y, cx + r, y, F.SAND);
+    }
+    g.rect(cx - half - 2, top, cx + half + 2, top + 1, F.GLASS); g.rect(cx - half - 2, bot, cx + half + 2, bot + 1, F.GLASS);
+  } },
+  { name: 'Powder keg', sub: 'A long fuse to a short story', build(g) {
+    const { w, h } = g, base = h - 4;
+    g.rect(0, base, w - 1, h - 1, F.STONE);
+    const hx = w * 0.62 | 0, hw = Math.min(50, w * 0.3 | 0), hh = Math.min(40, h * 0.4 | 0);
+    g.rect(hx, base - hh, hx + 2, base - 1, F.WOOD); g.rect(hx + hw, base - hh, hx + hw + 2, base - 1, F.WOOD); g.rect(hx, base - hh - 2, hx + hw + 2, base - hh, F.WOOD);
+    g.rect(hx + 5, base - 14, hx + hw - 4, base - 1, F.GUNPOWDER);
+    g.rect(w * 0.1 | 0, base - 1, hx - 1, base - 1, F.OIL);
+    g.rect(w * 0.1 | 0, base - 3, (w * 0.1 | 0) + 1, base - 2, F.FIRE);
+    g.rect(hx + hw + 10, base - 25, Math.min(w - 2, hx + hw + 25), base - 1, F.WATER);
+  } },
+  { name: 'Garden', sub: 'A tap, seeds and a drain', build(g) {
+    const { w, h } = g, base = h - 4;
+    g.rect(0, base, w - 1, h - 1, F.STONE);
+    g.rect(0, base - 8, w - 1, base - 1, F.SAND);
+    for (let x = 6; x < w - 10; x += 7) g.set(x, base - 9, F.SEED);
+    const tx = w * 0.3 | 0;
+    g.rect(tx - 3, 4, tx + 3, 6, F.STONE); g.rect(tx - 1, 7, tx + 1, 7, F.CLONE);
+    for (let x = tx - 1; x <= tx + 1; x++) g.life[7 * w + x] = F.WATER;
+    g.rect(w - 8, base - 8, w - 1, base - 1, F.VOID);
+  } },
+  { name: 'Acid test', sub: 'Three cups, one survivor', build(g) {
+    const { w, h } = g, base = h - 4, cw = Math.max(12, w / 5 | 0), top = base - Math.min(40, h * 0.35 | 0);
+    g.rect(0, base, w - 1, h - 1, F.STONE);
+    [F.METAL, F.GLASS, F.WOOD].forEach((t, k) => {
+      const x0 = Math.round(w * (0.12 + k * 0.3));
+      g.rect(x0, top, x0 + 1, base - 1, t); g.rect(x0 + cw, top, x0 + cw + 1, base - 1, t); g.rect(x0, base - 2, x0 + cw + 1, base - 1, t);
+      g.rect(x0 + 3, top - 20, x0 + cw - 2, top - 6, F.ACID);
+    });
+  } },
+];
+function buildExample(ex) {
+  const { w, h } = sandboxSize();
+  const g = new F.Grid(w, h);
+  ex.build(g);
+  return g;
+}
+function readSaves() { const s = store.get('saves', []); return Array.isArray(s) ? s : []; }
+function renderGallery() {
+  const saves = readSaves(), list = $('savesList');
+  list.innerHTML = '';
+  if (!saves.length) list.innerHTML = '<p class="empty-note">Nothing saved yet. Saved worlds stay on this device.</p>';
+  saves.forEach((s, k) => {
+    const card = document.createElement('div'); card.className = 'card';
+    card.innerHTML = `<img alt="" src="${s.thumb || ''}"><div class="name"></div><div class="sub">${new Date(s.at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</div><div class="row"><button class="btn" data-a="open">Open</button><button class="btn" data-a="link">Link</button><button class="btn" data-a="del" aria-label="Delete">Delete</button></div>`;
+    card.querySelector('.name').textContent = s.name;
+    card.addEventListener('click', async (e) => {
+      const a = e.target.closest('[data-a]'); if (!a) return;
+      if (a.dataset.a === 'open') { try { openWorld(await decodeWorld(s.code)); $('galleryDlg').close(); } catch (err) { toast(err.message); } }
+      else if (a.dataset.a === 'link') { const url = location.origin + location.pathname + '#s=' + s.code; try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch (err) { toast('Couldn\'t copy the link.'); } }
+      else if (a.dataset.a === 'del') {
+        if (a.dataset.armed) { const all = readSaves(); all.splice(k, 1); store.set('saves', all); renderGallery(); }
+        else { a.dataset.armed = '1'; a.textContent = 'Sure?'; a.classList.add('danger-armed'); }
+      }
+    });
+    list.appendChild(card);
+  });
+  const ex = $('examplesList');
+  if (!ex.childElementCount) {
+    for (const e of EXAMPLES) {
+      const card = document.createElement('div'); card.className = 'card';
+      const g = buildExample(e);
+      card.appendChild(thumbCanvas(g.cells, g.w, g.h));
+      card.insertAdjacentHTML('beforeend', `<div class="name">${e.name}</div><div class="sub">${e.sub}</div><div class="row"><button class="btn">Open</button></div>`);
+      card.querySelector('button').addEventListener('click', () => { openExample(e); $('galleryDlg').close(); });
+      ex.appendChild(card);
+    }
+  }
+}
+function openExample(e) {
+  if (mode === 'daily') leaveDaily(false);
+  const g = buildExample(e);
+  loadWorld({ cmd: 'load', w: g.w, h: g.h, type: g.cells, life: g.life, temp: g.temp, challenge: false });
+  history.replaceState(null, '', location.pathname + location.search);
+}
+$('galleryBtn').addEventListener('click', () => { renderGallery(); $('galleryDlg').showModal(); });
+$('saveForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (mode === 'daily') { toast('Go back to the sandbox to save a world.'); return; }
+  const snap = await snapshot();
+  const code = await encodeWorld(snap);
+  const name = $('saveName').value.trim().slice(0, 40) || 'Untitled ' + new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+  const saves = readSaves();
+  saves.unshift({ name, code, at: Date.now(), thumb: thumbURL(snap.cells, snap.w, snap.h) });
+  while (saves.length > 30) saves.pop();
+  if (!store.set('saves', saves)) { toast('This device has no room left to save. Delete an old world first.'); return; }
+  $('saveName').value = '';
+  renderGallery();
+  toast('Saved on this device');
+});
+$('codeForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  try { openWorld(await decodeWorld($('codeInput').value)); $('codeInput').value = ''; $('galleryDlg').close(); }
+  catch (err) { toast(err.message, 4000); }
+});
+
+/* ================= Daily puzzle ================= */
+function isBanned(el) {
+  if (mode !== 'daily' || !daily) return false;
+  return el === F.ERASE || daily.p.banned.includes(el);
+}
+function applyBans() {
+  for (const c of paletteEl.querySelectorAll('.chip')) {
+    const el = +c.dataset.el;
+    c.disabled = isBanned(el);
+    c.classList.toggle('used', !!(daily && mode === 'daily' && daily.used.has(el)));
+  }
+  if (isBanned(selected)) select(F.SAND);
+}
+const dayLabel = (key) => new Date(key + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+async function enterDaily(dayKey) {
+  if (mode === 'sandbox') {
+    const snap = await snapshot(true);
+    sandboxStash = { cmd: 'load', w: snap.w, h: snap.h, type: snap.cells, life: snap.life, temp: snap.temp, challenge: false };
+  }
+  mode = 'daily';
+  const p = dailyPuzzle(dayKey || dailyDayKey());
+  daily = { p, used: new Set(), ink: 0, hold: 0, ticks: 0, state: 'playing', today: !dayKey || dayKey === dailyDayKey() };
+  loadWorld({ cmd: 'load', w: p.W, h: p.H, type: p.grid.cells, fixed: p.grid.fixed, temp: p.grid.temp, life: p.grid.life, challenge: true });
+  $('banner').hidden = false;
+  $('chTitle').textContent = p.title;
+  $('chDay').textContent = dayLabel(p.day);
+  $('chText').textContent = `${p.text} Use at most ${p.limit} different elements.`;
+  $('chLimit').textContent = p.limit;
+  $('chResult').hidden = true; $('chShare').hidden = true;
+  setPaused(false);
+  applyBans();
+  updateBanner();
+  history.replaceState(null, '', '#daily' + (dayKey ? '=' + dayKey : ''));
+}
+function resetDaily() { if (daily) enterDaily(daily.today ? null : daily.p.day); }
+function leaveDaily(restore = true) {
+  mode = 'sandbox';
+  daily = null;
+  $('banner').hidden = true;
+  applyBans();
+  if (restore) {
+    if (sandboxStash) loadWorld(sandboxStash);
+    else { const s = sandboxSize(); loadWorld({ cmd: 'init', w: s.w, h: s.h }); }
+  }
+  sandboxStash = null;
+  history.replaceState(null, '', location.pathname + location.search);
+}
+let bannerH = 0;
+function updateBanner(progress) {
+  if (!daily) return;
+  const bh = $('banner').offsetHeight;
+  if (bh !== bannerH) { bannerH = bh; fit(); }
+  const pips = $('chPips');
+  const used = [...daily.used];
+  pips.innerHTML = '';
+  for (let k = 0; k < Math.max(daily.p.limit, used.length); k++) {
+    const i = document.createElement('i');
+    const el = used[k];
+    if (el !== undefined) { if (TOOLS[el]) i.style.background = el === F.HEAT ? '#ff7a3a' : '#7ac8ff'; else i.setAttribute('style', swatchStyle(el)); i.title = nameOf(el); }
+    if (k >= daily.p.limit) i.style.outline = '1px solid #ff8a7a';
+    pips.appendChild(i);
+  }
+  $('chUsed').textContent = used.length;
+  $('chInk').textContent = daily.ink.toLocaleString('en-GB');
+  if (progress !== undefined) $('chProgress').textContent = progress;
+}
+function dailyFrame(m) {
+  const d = daily;
+  let changed = false;
+  for (const k in m.ink) {
+    const el = +k;
+    if (!d.used.has(el)) { d.used.add(el); changed = true; }
+    if (m.ink[k]) { d.ink += m.ink[k]; changed = true; }
+  }
+  if (changed) { applyBans(); }
+  if (d.state === 'playing') d.ticks += m.ticks;
+  const r = d.p.check({ zone: m.zone, counts: m.counts, firstRow: m.firstRow });
+  // The clock starts with the first grain painted, so reading the puzzle is free.
+  if (d.p.maxTicks && d.state === 'playing') {
+    if (!d.used.size) d.ticks = 0;
+    r.progress += ` · ${Math.max(0, Math.ceil((d.p.maxTicks - d.ticks) / TPS))} s left`;
+  }
+  updateBanner(r.progress);
+  if (d.state !== 'playing') return;
+  if (d.p.maxTicks && d.ticks > d.p.maxTicks && !(r.ok && d.hold)) {
+    d.state = 'over';
+    showResult(false, 'Out of time. Start over to try again.');
+    return;
+  }
+  if (d.used.size > d.p.limit) {
+    d.state = 'over';
+    showResult(false, `That's ${d.used.size} elements, over the limit of ${d.p.limit}. Start over to try again.`);
+    return;
+  }
+  d.hold = r.ok && d.used.size ? d.hold + m.ticks : 0;
+  if (d.hold >= DAILY_HOLD) {
+    d.state = 'won';
+    rememberSolve(d.p.day, d.used.size, d.ink, !d.today);
+    showResult(true, `Solved with ${d.used.size} element${d.used.size === 1 ? '' : 's'} and ${d.ink.toLocaleString('en-GB')} grains.`);
+  }
+}
+function showResult(win, text) {
+  const r = $('chResult');
+  r.hidden = false; r.className = 'result ' + (win ? 'win' : 'lose'); r.textContent = text;
+  $('chShare').hidden = !win;
+  if (win) { const s = localStats(); if (daily.today && s.streak > 1) r.textContent += ` ${s.streak}-day streak!`; }
+}
+/* Streaks. This device remembers each solved day (fs-daily): the fewest
+   elements and grains it was solved in, and whether it was played late. */
+function readHistory() { const h = store.get('daily', {}); return h && typeof h === 'object' && !Array.isArray(h) ? h : {}; }
+function rememberSolve(day, els, ink, late) {
+  const h = readHistory(), old = h[day];
+  if (old && !old.late && (old.els < els || (old.els === els && old.ink <= ink))) return;
+  h[day] = { els, ink, ...(late && !(old && !old.late) ? { late: true } : {}) };
+  const keys = Object.keys(h).sort();
+  while (keys.length > 400) delete h[keys.shift()];
+  store.set('daily', h);
+}
+const dayNum = (key) => Math.floor(Date.parse(key + 'T00:00:00Z') / 86400000);
+function localStats() {
+  const h = readHistory();
+  const onTime = Object.keys(h).filter((k) => !h[k].late && DAILY_DATE_RE.test(k)).map(dayNum).sort((a, b) => a - b);
+  let best = 0, run = 0, prev = null;
+  for (const n of onTime) { run = prev !== null && n === prev + 1 ? run + 1 : 1; best = Math.max(best, run); prev = n; }
+  const set = new Set(onTime), today = dayNum(dailyDayKey());
+  let streak = 0;
+  for (let n = set.has(today) ? today : today - 1; set.has(n); n--) streak++;
+  return { streak, best, solved: Object.keys(h).length, today: h[dailyDayKey()] };
+}
+async function shareResult() {
+  if (!daily || daily.state !== 'won') return;
+  const d = daily, s = localStats();
+  // Says how well, never how: no element names, no colours.
+  const lines = [
+    `Falling Sand daily · ${dayLabel(d.p.day)}`,
+    `${d.p.title}: ${'■'.repeat(d.used.size)}${'□'.repeat(Math.max(0, d.p.limit - d.used.size))} ${d.used.size} of ${d.p.limit} elements, ${d.ink.toLocaleString('en-GB')} grains`,
+  ];
+  if (d.today && s.streak > 1) lines.push(`${s.streak}-day streak`);
+  lines.push(location.origin + location.pathname + '#daily' + (d.today ? '' : '=' + d.p.day));
+  const text = lines.join('\n');
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(text); toast('Result copied: paste it anywhere'); } catch (e) { toast('Couldn\'t copy. ' + text, 6000); }
+}
+$('dailyBtn').addEventListener('click', () => { if (mode === 'daily') { openStats(); return; } enterDaily(); tourDid('daily'); });
+$('chExit').addEventListener('click', () => leaveDaily(true));
+$('chReset').addEventListener('click', resetDaily);
+$('chShare').addEventListener('click', shareResult);
+$('chMin').addEventListener('click', (e) => { const on = $('banner').classList.toggle('min'); e.currentTarget.setAttribute('aria-pressed', String(on)); e.currentTarget.textContent = on ? 'Show text' : 'Hide text'; });
+function openStats() {
+  const s = localStats();
+  const cell = (v, l) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
+  $('statsRow').innerHTML = cell(s.streak, 'day streak') + cell(s.best, 'best streak') + cell(s.solved, 'solved') +
+    cell(s.today ? `${s.today.els} · ${s.today.ink.toLocaleString('en-GB')}` : '—', 'today: elements · grains');
+  $('statsDlg').showModal();
+}
+$('chStats').addEventListener('click', openStats);
+
+/* ================= A guided first visit =================
+   Short steps over the real thing; two wait for the player to do it and move
+   on by themselves. Runs once (fs-tour), and again from the ? button. */
+const onSite = location.pathname.startsWith('/falling-sand');
+const TOUR = [
+  { title: 'Welcome to Falling Sand', text: 'Every grain and drop here follows a few simple rules, and every one has a temperature. Paint things in and see what they do to each other.' },
+  { title: 'Paint', text: 'Drag on the world to pour sand. Hold still to keep pouring. Try it now.', wait: 'paint', target: () => '#frame' },
+  { title: 'Pick an element', text: 'Twenty-one elements and three tools. Pick something else, water or lava say, and paint it on the sand.', wait: 'pick', target: () => '#palette' },
+  { title: 'Why does it do that?', text: '"About" opens a card on the selected element: the real science, and exactly what this world does with it. Double-click a swatch for the same.', target: () => '#infoBtn' },
+  { title: 'Heat is real', text: 'Heat view shows every cell\'s temperature. Watch heat creep through metal and stall in wood. Pause, step one tick at a time, or slow everything down.', target: () => '#heatBtn' },
+  { title: 'A puzzle a day', text: 'Daily has a new puzzle each day, the same for everyone. Gallery has examples and your saved worlds, and Share turns this world into a link.', target: () => '#dailyBtn' },
+];
+let tourAt = -1;
+function startTour() { tourAt = 0; showTourStep(); }
+function endTour() { tourAt = -1; $('tour').hidden = true; $('tourRing').hidden = true; store.set('tour', 'seen'); }
+function showTourStep() {
+  const step = TOUR[tourAt];
+  if (!step) { endTour(); return; }
+  $('tour').hidden = false;
+  $('tourTitle').textContent = step.title;
+  $('tourText').textContent = step.text;
+  $('tourStep').textContent = `${tourAt + 1} of ${TOUR.length}`;
+  $('tourNext').textContent = tourAt === TOUR.length - 1 ? 'Done' : step.wait ? 'Skip step' : 'Next';
+  placeTourRing(step);
+}
+function placeTourRing(step) {
+  const ring = $('tourRing');
+  const el = step && step.target ? document.querySelector(step.target()) : null;
+  const r = el && el.getBoundingClientRect();
+  if (!r || !r.width) { ring.hidden = true; return; }
+  ring.hidden = false;
+  Object.assign(ring.style, { left: `${r.left - 5}px`, top: `${r.top - 5}px`, width: `${r.width + 10}px`, height: `${r.height + 10}px` });
+  // Keep the card clear of what it points at.
+  const tour = $('tour');
+  tour.style.top = r.top < innerHeight / 2 && r.height < innerHeight * 0.5 ? `${Math.min(innerHeight - 200, r.bottom + 14)}px` : '';
+}
+function tourDid(what) {
+  if (tourAt < 0 || TOUR[tourAt].wait !== what) return;
+  tourAt++;
+  setTimeout(() => { if (tourAt >= 0) showTourStep(); }, what === 'paint' ? 1200 : 400);
+}
+$('tourNext').addEventListener('click', () => { tourAt++; showTourStep(); });
+$('tourSkip').addEventListener('click', endTour);
+$('tourBtn').addEventListener('click', () => { if (mode === 'daily') leaveDaily(true); startTour(); });
+window.addEventListener('resize', () => { if (tourAt >= 0) placeTourRing(TOUR[tourAt]); });
+
+/* ================= Start ================= */
+setBrush(brush);
+setHeat(heatView);
+select(selected);
+async function start() {
+  // Wait a frame so the layout has settled before sizing the world (or a
+  // moment, in a background tab, where frames don't come at all).
+  await new Promise((r) => { requestAnimationFrame(r); setTimeout(r, 120); });
+  const hash = location.hash;
+  let opened = false;
+  if (/^#s=/.test(hash)) {
+    try { openWorld(await decodeWorld(hash)); opened = true; } catch (e) { toast(e.message, 4000); }
+  } else if (/^#daily/.test(hash)) {
+    const m = /^#daily=(\d{4}-\d{2}-\d{2})$/.exec(hash);
+    const key = m && m[1] <= dailyDayKey() ? m[1] : null;
+    const s = sandboxSize();
+    loadWorld({ cmd: 'init', w: s.w, h: s.h });
+    enterDaily(key); opened = true;
+  }
+  if (!opened) {
+    // A first visit starts with something already happening.
+    const ex = EXAMPLES[0];
+    if (store.get('tour', null)) { const s = sandboxSize(); loadWorld({ cmd: 'init', w: s.w, h: s.h }); }
+    else openExample(ex);
+  }
+  if (!store.get('tour', null) && !opened) startTour();
+  $('perf').hidden = !showPerf;
+  requestAnimationFrame(loop);
+}
+start();
+window.addEventListener('hashchange', async () => {
+  if (/^#s=/.test(location.hash)) { try { openWorld(await decodeWorld(location.hash)); } catch (e) { toast(e.message); } }
+  else if (/^#daily/.test(location.hash) && mode !== 'daily') enterDaily();
+});
+
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !onSite) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
+</body>
+</html>

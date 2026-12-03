@@ -59,6 +59,12 @@ export const ICONS = {
   gerrymander: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h6v4h10M10 4v6M14 14v6"/>',
   lockup: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 14.5v2"/>',
   universe: '<circle cx="12" cy="12" r="2.5"/><path d="M19.6 9.2A8 8 0 1 1 15.6 4.9"/><circle cx="18.2" cy="6.2" r="1.6"/><path d="M3 20.5l3.5-3.5"/>',
+  ripple: '<circle cx="12" cy="12" r="1.5"/><path d="M8 8.5a5 5 0 0 0 0 7M16 8.5a5 5 0 0 1 0 7M5 5.5a9 9 0 0 0 0 13M19 5.5a9 9 0 0 1 0 13"/>',
+  optics: '<path d="M3 15l7-5 4 6.5 7-9"/><path d="M12 4l5.5 9.5h-11z" transform="rotate(8 12 9)"/>',
+  sand: '<path d="M7 3.5h10M7 20.5h10M8 3.5c0 4 4 5 4 8.5s-4 4.5-4 8.5M16 3.5c0 4-4 5-4 8.5s4 4.5 4 8.5"/><path d="M9.5 18.5h5"/>',
+  drift: '<path d="M3 16l4-6 3 4 3-7 4 6 4-2"/><path d="M3 20h18"/>',
+  circuit: '<path d="M4 12h3l1.5-3 2 6 2-6 2 6 1.5-3H20"/><circle cx="4" cy="12" r="1"/><circle cx="20" cy="12" r="1"/>',
+  life: '<rect x="4" y="4" width="4.5" height="4.5" rx="1"/><rect x="9.75" y="9.75" width="4.5" height="4.5" rx="1"/><rect x="15.5" y="9.75" width="4.5" height="4.5" rx="1"/><rect x="4" y="15.5" width="4.5" height="4.5" rx="1"/><rect x="9.75" y="15.5" width="4.5" height="4.5" rx="1"/>',
   more: '<circle cx="5.5" cy="12" r="1.25"/><circle cx="12" cy="12" r="1.25"/><circle cx="18.5" cy="12" r="1.25"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
@@ -94,11 +100,28 @@ const ROOMS = [
   { id: 'mindmaps', href: '/mindmaps', name: 'Mind maps', short: 'Maps' },
 ];
 
+// The science toys: six more static games made in their own projects (each a
+// folder of Cool beside Pocket Universe) and served the way Pocket Universe is
+// (index.js): a folder of public/, its page given the bar and our tokens on
+// the way out. `main` is the id of the play area, where the skip link lands.
+// Their CSS variables and storage keys carry each folder's own prefix. They
+// are rows under More, tiles in the hall and cards on the front page, but
+// never links in the bar, which has no room left.
+export const TOYS = [
+  { slug: 'ripple-tank', id: 'ripple', name: 'Ripple Tank', main: 'play', note: 'Make waves and watch them interfere', description: 'A wave tank. Drop sources, draw walls and slits, and watch interference, diffraction and the Doppler effect.' },
+  { slug: 'pinball-optics', id: 'optics', name: 'Pinball Optics', main: 'play', note: 'Bend a laser onto its targets', description: 'A light puzzle. Place mirrors, lenses and prisms to bend a laser onto its targets, with real refraction.' },
+  { slug: 'falling-sand', id: 'sand', name: 'Falling Sand', main: 'play', note: 'Pour elements and watch them react', description: 'A pixel world of sand, water, lava, salt, acid and more, which fall, flow, burn and react.' },
+  { slug: 'continental-drift', id: 'drift', name: 'Continental Drift', main: 'play', note: 'Push plates and raise mountains', description: 'A plate tectonics sandbox. Push plates together and apart, raise mountains, open oceans, and replay Earth since Pangaea.' },
+  { slug: 'circuit-garden', id: 'circuit', name: 'Circuit Garden', main: 'play', note: 'Wire the lights to the right brightness', description: 'A circuit puzzle. Wire batteries, resistors and LEDs until every light glows just right, with real electronics underneath.' },
+  { slug: 'cellular-garden', id: 'life', name: 'Cellular Garden', main: 'play', note: 'Simple rules, surprising life', description: "Conway's Game of Life and its relatives, with a pattern library and challenges." },
+];
+
 const MORE = [
   { id: 'mindmaps', href: '/mindmaps', name: 'Mind maps', note: 'One idea in the middle, and everything branching off it' },
   { id: 'lockup', href: '/lockup', name: 'Lockup', note: 'Keep the thieves out of the vault' },
   { id: 'gerrymander', href: '/gerrymander/', name: 'Gerrymander', note: 'Draw the map, win the seats' },
   { id: 'universe', href: '/pocket-universe/', name: 'Pocket Universe', note: 'Throw planets about and watch gravity do the rest' },
+  ...TOYS.map((t) => ({ id: t.id, href: `/${t.slug}/`, name: t.name, note: t.note })),
   { id: 'tools', href: '/tools', name: 'Tools', note: 'Small things that each do one job' },
   { id: 'explainers', href: '/how-it-works', name: 'How it works', note: 'Learn how things work by playing with them' },
 ];

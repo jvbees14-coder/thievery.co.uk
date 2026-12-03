@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Continental Drift</title>
+<meta name="description" content="A plate tectonics sandbox: push and pull the plates and watch mountains rise, oceans open, trenches sink and volcanoes grow. Play Earth's history from Pangaea to the next supercontinent.">
+<meta name="theme-color" content="#081320">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+/* Full-bleed map; readouts float at the top, the tool dock is pinned to the bottom. One dark look: the map carries the colour. */
+:root {
+  --cd-bg: #081320;
+  --cd-panel: rgba(10, 22, 36, 0.86);
+  --cd-panel-solid: #0c1a2b;
+  --cd-line: rgba(160, 200, 230, 0.16);
+  --cd-ink: #e8eef4;
+  --cd-dim: #8ea3b6;
+  --cd-accent: #f2b45a;
+  --cd-accent-ink: #231505;
+  --cd-focus: #8fd3ff;
+  --cd-good: #7fe0a8;
+  --cd-bad: #ff8a7a;
+  --cd-ridge: #ffe066;
+  --cd-sub: #ff5f6d;
+  --cd-col: #ff9f43;
+  --cd-tf: #c79bff;
+  --cd-display: 'Segoe UI Variable Display', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --cd-body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --cd-mono: ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace;
+  /* room taken by a host page's own top bar / bottom tab bar (measured in script) */
+  --cd-top: 0px;
+  --cd-bottom: 0px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--cd-bg); color: var(--cd-ink);
+  font: 14px/1.4 var(--cd-body);
+  overflow: hidden; overscroll-behavior: none;
+  -webkit-user-select: none; user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+[hidden] { display: none !important; }
+/* The map fills the screen between a host page's top bar and bottom tab bar (both 0 standalone). */
+#play { display: block; }
+canvas#map { position: fixed; left: 0; right: 0; top: var(--cd-top); bottom: var(--cd-bottom); width: 100%; height: calc(100% - var(--cd-top) - var(--cd-bottom)); display: block; touch-action: none; cursor: grab; }
+canvas#map.tool-push { cursor: crosshair; }
+canvas#map.tool-split { cursor: crosshair; }
+canvas#map.tool-hotspot { cursor: cell; }
+canvas#map.dragging { cursor: grabbing; }
+
+/* ---------- Top ---------- */
+.top {
+  position: fixed; top: 0; left: 0; right: 0; pointer-events: none;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+  padding-top: calc(10px + max(env(safe-area-inset-top, 0px), var(--cd-top)));
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+}
+.top > * { pointer-events: auto; }
+.brand { display: flex; flex-direction: column; gap: 2px; text-shadow: 0 1px 8px var(--cd-bg); min-width: 0; }
+.brand h1 { margin: 0; font: 700 17px/1.1 var(--cd-display); letter-spacing: 0.01em; white-space: nowrap; }
+.brand .mode { font-size: 12px; color: var(--cd-dim); white-space: nowrap; }
+.stats {
+  display: flex; margin: 0; padding: 6px 4px;
+  background: var(--cd-panel); border: 1px solid var(--cd-line); border-radius: 10px;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.stats div { padding: 0 10px; min-width: 0; }
+.stats div + div { border-left: 1px solid var(--cd-line); }
+.stats dt { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--cd-dim); }
+.stats dd { margin: 0; font: 600 14px/1.3 var(--cd-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ---------- Floating cards ---------- */
+.card {
+  position: fixed; z-index: 5;
+  background: var(--cd-panel); border: 1px solid var(--cd-line); border-radius: 12px;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  padding: 10px 12px; display: grid; gap: 6px;
+}
+.card h2 { margin: 0; font: 600 14px/1.2 var(--cd-display); display: flex; align-items: center; gap: 8px; }
+.card p { margin: 0; color: var(--cd-dim); font-size: 12.5px; text-wrap: pretty; }
+.card .x { margin-left: auto; }
+.card-top {
+  top: calc(62px + max(env(safe-area-inset-top, 0px), var(--cd-top)));
+  left: max(14px, env(safe-area-inset-left, 0px));
+  width: min(380px, calc(100% - 28px));
+}
+#info { right: max(14px, env(safe-area-inset-right, 0px)); top: calc(62px + max(env(safe-area-inset-top, 0px), var(--cd-top))); width: min(260px, calc(100% - 28px)); }
+#info dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; }
+#info dt { color: var(--cd-dim); font-size: 12px; }
+#info dd { margin: 0; text-align: right; font: 12.5px var(--cd-mono); font-variant-numeric: tabular-nums; }
+.swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; flex: none; }
+.era-title { font: 700 15px/1.2 var(--cd-display); }
+.timeline { position: relative; height: 26px; margin-top: 2px; }
+.timeline .track { position: absolute; left: 0; right: 0; top: 11px; height: 4px; border-radius: 2px; background: rgba(255,255,255,0.12); }
+.timeline .fill { position: absolute; left: 0; top: 11px; height: 4px; border-radius: 2px; background: var(--cd-accent); }
+.timeline .now { position: absolute; top: 4px; width: 2px; height: 18px; background: var(--cd-ink); opacity: .55; }
+.timeline button {
+  position: absolute; top: 5px; width: 16px; height: 16px; margin-left: -8px; padding: 0;
+  border-radius: 50%; border: 2px solid var(--cd-panel-solid); background: var(--cd-dim); cursor: pointer;
+}
+.timeline button.past { background: var(--cd-accent); }
+.timeline button:focus-visible { outline: 2px solid var(--cd-focus); outline-offset: 1px; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.progress { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.12); overflow: hidden; }
+.progress i { display: block; height: 100%; width: 0; background: var(--cd-good); transition: width .3s; }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font: 12px var(--cd-mono); color: var(--cd-dim); font-variant-numeric: tabular-nums; }
+.meta b { color: var(--cd-ink); font-weight: 600; }
+.result { font: 600 13px var(--cd-body); }
+.result.win { color: var(--cd-good); }
+.result.lose { color: var(--cd-bad); }
+
+/* ---------- Dock ---------- */
+.dock {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding-bottom: calc(10px + max(env(safe-area-inset-bottom, 0px), var(--cd-bottom)));
+  padding-left: max(10px, env(safe-area-inset-left, 0px)); padding-right: max(10px, env(safe-area-inset-right, 0px));
+}
+.hint { margin: 0; pointer-events: none; font-size: 12.5px; color: var(--cd-ink); text-align: center; text-shadow: 0 1px 6px #000, 0 0 2px #000; max-width: 560px; transition: opacity .5s; }
+.bar {
+  pointer-events: auto; display: flex; align-items: stretch; flex-wrap: wrap; justify-content: center;
+  background: var(--cd-panel); border: 1px solid var(--cd-line); border-radius: 14px;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  padding: 6px; gap: 6px; max-width: 100%;
+}
+.group { display: flex; gap: 4px; align-items: center; }
+.group + .group { border-left: 1px solid var(--cd-line); padding-left: 6px; }
+.btn {
+  appearance: none; border: 1px solid transparent; background: rgba(255,255,255,0.06); color: var(--cd-ink);
+  font: 600 12.5px/1 var(--cd-body); border-radius: 9px; padding: 0 11px; min-height: 40px; min-width: 40px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; white-space: nowrap;
+  touch-action: manipulation;
+}
+.btn:hover { background: rgba(255,255,255,0.11); }
+.btn:focus-visible { outline: 2px solid var(--cd-focus); outline-offset: 1px; }
+.btn[aria-pressed="true"] { background: var(--cd-accent); color: var(--cd-accent-ink); }
+.btn.primary { background: var(--cd-accent); color: var(--cd-accent-ink); }
+.btn.outline { background: transparent; border-color: var(--cd-line); }
+.btn.small { min-height: 32px; padding: 0 9px; font-size: 12px; }
+.btn svg { width: 18px; height: 18px; flex: none; }
+.tool { flex-direction: column; gap: 3px; min-width: 54px; padding: 5px 6px; font-size: 11px; }
+.speed { font: 600 13px var(--cd-mono); min-width: 46px; }
+
+/* ---------- Sheets ---------- */
+.scrim { position: fixed; inset: 0; z-index: 20; background: rgba(2, 6, 12, 0.55); display: grid; place-items: center; padding: 16px; padding-top: calc(16px + var(--cd-top)); padding-bottom: calc(16px + var(--cd-bottom)); }
+.panel {
+  width: min(560px, 100%); max-height: 100%; overflow: auto;
+  background: var(--cd-panel-solid); border: 1px solid var(--cd-line); border-radius: 16px;
+  padding: 16px 18px 18px; display: grid; gap: 14px; user-select: text; -webkit-user-select: text;
+}
+.panel header { display: flex; align-items: center; gap: 10px; position: sticky; top: -16px; background: var(--cd-panel-solid); padding: 4px 0; z-index: 1; }
+.panel h2 { margin: 0; font: 700 17px/1.2 var(--cd-display); flex: 1; }
+.panel h3 { margin: 0 0 6px; font: 600 11px var(--cd-body); text-transform: uppercase; letter-spacing: 0.1em; color: var(--cd-dim); }
+.panel p { margin: 0 0 8px; color: #c9d6e2; text-wrap: pretty; }
+.panel p:last-child { margin-bottom: 0; }
+.panel section { display: grid; gap: 6px; }
+.scenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.scene { text-align: left; display: grid; gap: 3px; padding: 10px 12px; min-height: 64px; align-content: start; justify-content: stretch; justify-items: start; }
+.scene b { font-size: 13.5px; }
+.scene span { font-weight: 400; color: var(--cd-dim); font-size: 12px; white-space: normal; line-height: 1.3; }
+.scene[aria-current="true"] { border-color: var(--cd-accent); }
+.layers { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
+label.check { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 9px; background: rgba(255,255,255,0.05); cursor: pointer; }
+label.check input { accent-color: var(--cd-accent); width: 18px; height: 18px; margin: 0; }
+.slider { display: flex; align-items: center; gap: 10px; }
+.slider input { flex: 1; accent-color: var(--cd-accent); }
+.slider output { font: 12px var(--cd-mono); min-width: 64px; text-align: right; color: var(--cd-ink); }
+.legend { display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; align-items: center; font-size: 12.5px; color: #c9d6e2; }
+.legend i { width: 22px; height: 4px; border-radius: 2px; display: block; }
+.diagram { width: 100%; height: auto; display: block; border-radius: 10px; background: #0a1626; }
+.explain-grid { display: grid; gap: 12px; }
+@media (min-width: 560px) { .explain-grid { grid-template-columns: 1fr 1fr; } }
+.explain-grid figure { margin: 0; display: grid; gap: 6px; }
+.explain-grid figcaption { font-size: 12.5px; color: #c9d6e2; }
+.explain-grid figcaption b { color: var(--cd-ink); }
+.share-box { font: 12.5px/1.45 var(--cd-mono); white-space: pre-wrap; background: rgba(255,255,255,0.05); border-radius: 10px; padding: 10px 12px; }
+.big-num { font: 700 26px/1 var(--cd-display); }
+.stat-row { display: flex; gap: 18px; flex-wrap: wrap; }
+.stat-row div { display: grid; gap: 2px; }
+.stat-row span { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--cd-dim); }
+
+/* ---------- Toast, tour, loader ---------- */
+#toast {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 30;
+  bottom: calc(132px + max(env(safe-area-inset-bottom, 0px), var(--cd-bottom)));
+  background: var(--cd-panel-solid); border: 1px solid var(--cd-line); border-radius: 10px;
+  padding: 8px 14px; font-size: 13px; max-width: min(460px, calc(100% - 32px)); text-align: center;
+  box-shadow: 0 6px 24px rgba(0,0,0,.4); transition: opacity .3s; pointer-events: none;
+}
+#toast.bad { border-color: var(--cd-bad); }
+#tour {
+  position: fixed; z-index: 25; left: 50%; transform: translateX(-50%);
+  top: calc(70px + max(env(safe-area-inset-top, 0px), var(--cd-top)));
+  width: min(380px, calc(100% - 28px));
+  background: var(--cd-panel-solid); border: 1px solid var(--cd-accent); border-radius: 14px;
+  padding: 12px 14px; display: grid; gap: 8px; box-shadow: 0 10px 40px rgba(0,0,0,.5);
+}
+#tour h2 { margin: 0; font: 700 15px var(--cd-display); }
+#tour p { margin: 0; color: #c9d6e2; font-size: 13px; }
+#tour .row { justify-content: space-between; }
+#tourStep { font: 12px var(--cd-mono); color: var(--cd-dim); }
+#tourRing { position: fixed; z-index: 24; border: 2px solid var(--cd-accent); border-radius: 14px; pointer-events: none; box-shadow: 0 0 0 4000px rgba(0,0,0,.25); transition: all .3s; }
+#loader { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(8,19,32,.72); }
+#loader div { display: grid; gap: 10px; justify-items: center; font-size: 13px; color: var(--cd-dim); }
+#loader .bar2 { width: 200px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.12); overflow: hidden; }
+#loader .bar2 i { display: block; height: 100%; width: 30%; background: var(--cd-accent); animation: slide 1.1s ease-in-out infinite; }
+#loader .bar2 i.det { animation: none; transition: width .2s; }
+@keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(340%); } }
+@media (prefers-reduced-motion: reduce) { #loader .bar2 i { animation: none; width: 100%; opacity: .5; } }
+
+/* ---------- Narrow screens ---------- */
+@media (max-width: 640px) {
+  .brand h1 { font-size: 15px; }
+  .stats div { padding: 0 7px; }
+  .stats dd { font-size: 12.5px; }
+  .stats .wide { display: none; }
+  .bar { gap: 3px; padding: 4px; flex-wrap: nowrap; }
+  .group { gap: 3px; }
+  .group + .group { padding-left: 3px; }
+  .btn { min-width: 38px; padding: 0 6px; }
+  .tool { min-width: 40px; padding: 5px 3px; font-size: 10px; }
+  .speed { min-width: 38px; font-size: 12px; }
+  .card-top { top: calc(58px + max(env(safe-area-inset-top, 0px), var(--cd-top))); }
+  #info { top: auto; bottom: calc(150px + max(env(safe-area-inset-bottom, 0px), var(--cd-bottom))); right: 14px; }
+  .hide-narrow { display: none !important; }
+}
+@media (max-width: 330px) { .tool span { display: none; } }
+</style>
+</head>
+<body>
+<main id="play"><canvas id="map" aria-label="Map of the world's plates. Use the tools below to push plates, split them or add hotspots." role="img"></canvas></main>
+
+<div class="top">
+  <div class="brand">
+    <h1>Continental Drift</h1>
+    <div class="mode" id="modeLabel">Earth today</div>
+  </div>
+  <dl class="stats" aria-live="off">
+    <div><dt id="timeLabel">Time</dt><dd id="timeVal">0 Myr</dd></div>
+    <div><dt>Sea level</dt><dd id="seaVal">0 m</dd></div>
+    <div class="wide"><dt>Biggest quake</dt><dd id="quakeVal">–</dd></div>
+  </dl>
+</div>
+
+<!-- History -->
+<section class="card card-top" id="historyCard" hidden aria-live="polite">
+  <div class="row" style="justify-content:space-between">
+    <div class="era-title" id="eraTitle">Pangaea</div>
+    <button class="btn small outline" id="eraHide" aria-label="Hide the history notes">Hide</button>
+  </div>
+  <p id="eraText"></p>
+  <div class="timeline" id="timeline" aria-label="Timeline: jump to a moment">
+    <div class="track"></div><div class="fill" id="tlFill"></div>
+  </div>
+  <div class="row">
+    <button class="btn small" id="histRestart">Back to Pangaea</button>
+    <button class="btn small outline" id="histRelease" title="Stop following the reconstruction: the plates are yours from here">Take over the plates</button>
+  </div>
+</section>
+<button class="btn small" id="eraShow" hidden style="position:fixed;z-index:5;left:14px;top:calc(62px + max(env(safe-area-inset-top, 0px), var(--cd-top)))">History notes</button>
+
+<!-- Daily -->
+<section class="card card-top" id="dailyCard" hidden aria-live="polite">
+  <h2><span id="dEmoji">⛰️</span> <span id="dTitle">Daily</span><span class="x" style="font:12px var(--cd-mono);color:var(--cd-dim)" id="dDay"></span></h2>
+  <p id="dGoal"></p>
+  <div class="progress" aria-hidden="true"><i id="dBar"></i></div>
+  <p id="dProgress" style="color:var(--cd-ink)"></p>
+  <div class="meta"><span>Moves <b id="dMoves">0</b></span><span>Time <b id="dMyr">0</b> of <b id="dLimit">60</b> Myr</span><span id="dStreak"></span></div>
+  <div class="result" id="dResult" hidden></div>
+  <div class="row" id="dActions">
+    <button class="btn small outline" id="dRetry">Start again</button>
+    <button class="btn small primary" id="dShare" hidden>Share</button>
+    <button class="btn small outline" id="dExit">Back to the sandbox</button>
+  </div>
+</section>
+
+<!-- Inspect -->
+<section class="card" id="info" hidden aria-live="polite">
+  <h2><span class="swatch" id="iSw"></span><span id="iName">Plate</span><button class="btn small outline x" id="iClose" aria-label="Close">✕</button></h2>
+  <dl>
+    <dt>Here</dt><dd id="iWhere"></dd>
+    <dt>Height</dt><dd id="iHeight"></dd>
+    <dt>Crust</dt><dd id="iCrust"></dd>
+    <dt>Thickness</dt><dd id="iThick"></dd>
+    <dt id="iAgeL">Sea floor age</dt><dd id="iAge"></dd>
+    <dt>Moving</dt><dd id="iMove"></dd>
+    <dt>Edge</dt><dd id="iEdge"></dd>
+  </dl>
+  <p id="iNote"></p>
+  <div class="row"><button class="btn small" id="iStop">Stop this plate</button></div>
+</section>
+
+<div class="dock">
+  <p class="hint" id="hint">Pick <b>Push</b> and drag a plate to set it moving.</p>
+  <div class="bar" role="toolbar" aria-label="Tools">
+    <div class="group" id="tools">
+      <button class="btn tool" data-tool="look" aria-pressed="true" title="Look (1): drag to move the view, tap to inspect">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3c2.5 2.6 3.6 5.6 3.6 9s-1.1 6.4-3.6 9c-2.5-2.6-3.6-5.6-3.6-9S9.5 5.6 12 3z"/></svg><span>Look</span></button>
+      <button class="btn tool" data-tool="push" aria-pressed="false" title="Push (2): drag a plate the way you want it to go">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18 18 6"/><path d="M10 6h8v8"/></svg><span>Push</span></button>
+      <button class="btn tool" data-tool="split" aria-pressed="false" title="Split (3): draw a line across a plate to rift it in two">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 10v4M12 18v4"/><path d="M8 8 4 12l4 4M16 8l4 4-4 4"/></svg><span>Split</span></button>
+      <button class="btn tool" data-tool="hotspot" aria-pressed="false" title="Hotspot (4): tap to place or remove a mantle plume">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 3 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.3 1.6 1 2.5 2 3 0-3.5 0-6 1-8.5z"/></svg><span>Hotspot</span></button>
+    </div>
+    <div class="group">
+      <button class="btn" id="playBtn" aria-label="Pause" title="Play / pause (Space)"><svg viewBox="0 0 24 24" fill="currentColor" id="playIcon"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
+      <button class="btn speed" id="speedBtn" title="Speed">1×</button>
+    </div>
+    <div class="group">
+      <button class="btn" id="viewBtn" title="Map or globe (G)" aria-label="Switch to the globe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.6 2.4 3.6 5.2 3.6 8.5s-1 6.1-3.6 8.5"/></svg><span class="hide-narrow" id="viewLabel">Globe</span></button>
+      <button class="btn" id="menuBtn" title="Worlds, layers, sea level, how it works" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="hide-narrow">Menu</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- Menu -->
+<div class="scrim" id="menu" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+    <header><h2 id="menuTitle">Continental Drift</h2><button class="btn small outline" data-close>Close</button></header>
+    <section>
+      <h3>Play</h3>
+      <div class="scenes">
+        <button class="btn outline scene" data-scene="daily"><b>Today’s puzzle</b><span id="dailyBlurb">A new tectonic challenge every day</span></button>
+        <button class="btn outline scene" data-scene="history"><b>Earth’s history</b><span>Pangaea to today, then 250 million years on</span></button>
+        <button class="btn outline scene" data-scene="earth"><b>Earth today</b><span>Today’s plates, moving at today’s speeds</span></button>
+        <button class="btn outline scene" data-scene="pangaea"><b>Pangaea</b><span>One supercontinent, nothing moving yet. Break it up.</span></button>
+        <button class="btn outline scene" data-scene="random"><b>New world</b><span>A random planet with plates already drifting</span></button>
+      </div>
+    </section>
+    <section>
+      <h3>Show</h3>
+      <div class="layers">
+        <label class="check"><input type="checkbox" id="lyBound" checked> Plate edges</label>
+        <label class="check"><input type="checkbox" id="lyPlates"> Tint plates</label>
+        <label class="check"><input type="checkbox" id="lyMotion" checked> Motion arrows</label>
+        <label class="check"><input type="checkbox" id="lyQuakes" checked> Earthquakes</label>
+        <label class="check"><input type="checkbox" id="lyHot" checked> Hotspots</label>
+      </div>
+      <div class="legend" style="margin-top:6px">
+        <i style="background:var(--cd-ridge)"></i><span>Ridge: plates part, new sea floor forms</span>
+        <i style="background:var(--cd-sub)"></i><span>Subduction: sea floor dives under (trench + volcanoes)</span>
+        <i style="background:var(--cd-col)"></i><span>Collision: continents crumple into mountains</span>
+        <i style="background:var(--cd-tf)"></i><span>Transform: plates grind past (earthquakes)</span>
+      </div>
+    </section>
+    <section>
+      <h3>Sea level</h3>
+      <div class="slider"><input type="range" id="seaSlider" min="-300" max="300" step="10" value="0" aria-label="Sea level change in metres"><output id="seaOut">±0 m</output></div>
+      <p style="font-size:12.5px;color:var(--cd-dim)">Grow ice sheets to lower the sea (the last ice age: −120 m); melt them all to raise it about +70 m. The sea also moves on its own: young, hot ridges stand tall and push water onto the land.</p>
+    </section>
+    <section>
+      <h3>More</h3>
+      <div class="row">
+        <button class="btn" id="learnBtn">How plates move</button>
+        <button class="btn outline" id="stopAllBtn">Stop every plate</button>
+        <button class="btn outline" id="tourBtn">Show me around</button>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- Learn -->
+<div class="scrim" id="learn" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="learnTitle">
+    <header><h2 id="learnTitle">How plates move</h2><button class="btn small outline" data-close>Close</button></header>
+    <section>
+      <p>Earth’s outer shell, the <b>lithosphere</b>, is cold and stiff, about 100 km thick, and broken into a dozen big plates. Underneath, the mantle is solid rock too, but hot enough to creep like very stiff toffee. The plates ride on it at 1 to 10 cm a year, about as fast as your fingernails grow. Ten centimetres a year is 1,000 km in ten million years.</p>
+      <p>Every plate moves by turning about an axis through the Earth’s centre, its <b>Euler pole</b>. Points near that pole barely move; points 90° away move fastest. When you push a plate here, you set its pole.</p>
+    </section>
+    <section>
+      <h3>What drives them</h3>
+      <p>Mostly <b>slab pull</b>: old sea floor is cold and dense, so where it sinks into the mantle it drags the rest of its plate behind it. That’s why plates with long trenches (the Pacific, Nazca) are the fastest. <b>Ridge push</b> helps a little: new sea floor stands high and slides off downhill.</p>
+    </section>
+    <section>
+      <h3>Where plates meet</h3>
+      <div class="explain-grid">
+        <figure>
+          <svg class="diagram" viewBox="0 0 240 110" role="img" aria-label="Diagram of a mid-ocean ridge">
+            <rect x="0" y="0" width="240" height="40" fill="#1d4c8c"/><path d="M0 40 L100 34 L120 22 L140 34 L240 40 L240 110 L0 110Z" fill="#3a3f4a"/>
+            <path d="M0 40 L100 34 L120 22 L140 34 L240 40 L240 56 L140 50 L120 42 L100 50 L0 56Z" fill="#5a6270"/>
+            <path d="M120 110 C 116 80 124 60 120 30" stroke="#ff9f43" stroke-width="4" fill="none"/>
+            <path d="M80 70 h-40 M40 70 l8 -5 M40 70 l8 5 M160 70 h40 M200 70 l-8 -5 M200 70 l-8 5" stroke="#ffe066" stroke-width="2.5" fill="none"/>
+          </svg>
+          <figcaption><b>Ridge.</b> Plates pull apart; hot mantle rises, melts and freezes into new sea floor. Young floor is warm and high; it cools and sinks as it ages, about 2.5 km down at the ridge and 6 km under the oldest floor.</figcaption>
+        </figure>
+        <figure>
+          <svg class="diagram" viewBox="0 0 240 110" role="img" aria-label="Diagram of subduction">
+            <rect x="0" y="0" width="240" height="44" fill="#1d4c8c"/>
+            <path d="M0 44 L120 44 L128 58 L150 40 L170 26 L178 16 L186 26 L240 30 L240 110 L0 110Z" fill="#3a3f4a"/>
+            <path d="M0 44 L120 44 L128 58 L200 110 L170 110 L120 62 L0 60Z" fill="#5a6270"/>
+            <path d="M150 40 L170 26 L240 30 L240 52 L176 50Z" fill="#8a6a4a"/>
+            <path d="M174 90 C 176 70 178 40 178 18" stroke="#ff5f6d" stroke-width="3" fill="none" stroke-dasharray="4 3"/>
+            <path d="M60 52 h40 M100 52 l-8 -5 M100 52 l-8 5" stroke="#ffe066" stroke-width="2.5" fill="none"/>
+          </svg>
+          <figcaption><b>Subduction.</b> Ocean floor dives under the other plate, leaving a deep trench. As the slab sinks it sweats out water that melts the mantle above: a chain of volcanoes 150–300 km inland (the Andes, Japan). Older floor is denser, so it’s the one that sinks.</figcaption>
+        </figure>
+        <figure>
+          <svg class="diagram" viewBox="0 0 240 110" role="img" aria-label="Diagram of a continental collision">
+            <rect x="0" y="0" width="240" height="60" fill="#0e2340"/>
+            <path d="M0 60 L80 58 L105 30 L120 12 L140 26 L160 50 L240 58 L240 110 L0 110Z" fill="#8a6a4a"/>
+            <path d="M0 78 L80 80 L110 100 L130 104 L160 86 L240 80 L240 110 L0 110Z" fill="#6c5640"/>
+            <path d="M30 70 h40 M70 70 l-8 -5 M70 70 l-8 5 M210 70 h-40 M170 70 l8 -5 M170 70 l8 5" stroke="#ffe066" stroke-width="2.5" fill="none"/>
+          </svg>
+          <figcaption><b>Collision.</b> Continental crust is too light to sink, so when two continents meet it crumples and stacks up, up to twice the normal thickness: the Himalaya and Tibet, the Alps.</figcaption>
+        </figure>
+        <figure>
+          <svg class="diagram" viewBox="0 0 240 110" role="img" aria-label="Diagram of a transform fault seen from above">
+            <rect x="0" y="0" width="240" height="110" fill="#4f8f4e"/>
+            <path d="M120 0 L118 40 L124 70 L120 110" stroke="#c79bff" stroke-width="3" fill="none"/>
+            <path d="M70 30 v50 M70 30 l-5 8 M70 30 l5 8 M170 80 v-50 M170 80 l-5 -8 M170 80 l5 -8" stroke="#ffe066" stroke-width="2.5" fill="none"/>
+            <circle cx="122" cy="58" r="8" stroke="#fff" stroke-width="2" fill="none"/><circle cx="122" cy="58" r="16" stroke="#fff" stroke-width="1.5" fill="none" opacity=".5"/>
+          </svg>
+          <figcaption><b>Transform fault.</b> Plates slide past each other. Nothing is made or destroyed, but the rocks lock, strain builds for centuries and lets go in earthquakes (the San Andreas, the North Anatolian Fault).</figcaption>
+        </figure>
+      </div>
+    </section>
+    <section>
+      <h3>Why continents stand high: isostasy</h3>
+      <p>Crust floats on the mantle like ice on water. Continental crust (2.7 g/cm³) is lighter and thicker than ocean crust (3.0); both are lighter than the mantle (3.3). Thicker crust floats higher, but only by about a sixth of the extra thickness, because most of it is a root pushing down. Wear 1 km off a mountain and the root bobs up and it loses only about 160 m of height, so old ranges take hundreds of millions of years to wear away.</p>
+    </section>
+    <section>
+      <h3>Hotspots</h3>
+      <p>A few plumes of hot rock rise from deep in the mantle and stay roughly still while plates slide over them. Each one builds a volcano, the plate carries it away, and a new one starts: a line of islands getting older and lower with distance. That’s Hawaii, and the bend in the Hawaiian–Emperor chain records the Pacific plate changing direction about 47 million years ago.</p>
+    </section>
+    <section>
+      <h3>What this model simplifies</h3>
+      <p>The world here is a 1° grid (each cell about 110 km). Plates are perfectly rigid and only move when you or the history script move them; real ones are driven by slab pull and bend at their edges. Mountains, arcs and volcanoes are built by simple rules; erosion is one rule, and earthquakes are a sample of the big ones only. The shapes and history are approximate: good for seeing how it works, not for navigation.</p>
+    </section>
+  </div>
+</div>
+
+<!-- Daily result -->
+<div class="scrim" id="resultPanel" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="resTitle">
+    <header><h2 id="resTitle">Solved!</h2><button class="btn small outline" data-close>Close</button></header>
+    <div class="stat-row">
+      <div><span>Moves</span><b class="big-num" id="rMoves">0</b></div>
+      <div><span>Time</span><b class="big-num" id="rMyr">0</b></div>
+      <div><span>Streak</span><b class="big-num" id="rStreak">1</b></div>
+      <div><span>Best streak</span><b class="big-num" id="rBest">1</b></div>
+    </div>
+    <p id="rNote"></p>
+    <div class="share-box" id="rShare"></div>
+    <div class="row"><button class="btn primary" id="rShareBtn">Share</button><button class="btn outline" id="rCopy">Copy</button><span id="rMsg" style="font-size:12.5px;color:var(--cd-dim)"></span></div>
+  </div>
+</div>
+
+<div id="toast" hidden></div>
+<div id="tourRing" hidden></div>
+<section id="tour" hidden role="dialog" aria-labelledby="tourTitle">
+  <h2 id="tourTitle"></h2>
+  <p id="tourText"></p>
+  <div class="row"><span id="tourStep"></span><span class="row"><button class="btn small outline" id="tourSkip">Skip tour</button><button class="btn small primary" id="tourNext">Next</button></span></div>
+</section>
+<div id="loader"><div><span id="loaderText">Making the world…</span><div class="bar2"><i id="loaderBar"></i></div></div></div>
+
+<script src="sim.js"></script>
+<script src="daily.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pinball Optics</title>
+<meta name="description" content="A light puzzle with real optics: place mirrors, lenses, prisms and beam splitters to bend a laser onto its targets. New puzzle every day.">
+<meta name="theme-color" content="#06070d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+/* A dark optics bench: the board floats in the middle, the readouts sit along the top and
+   the tray of pieces is pinned to the bottom edge. Single dark look by choice (lasers glow). */
+:root {
+  --po-void: #06070d;
+  --po-bench: #0b0d17;
+  --po-panel: rgba(14, 17, 30, 0.9);
+  --po-panel-solid: #0e111e;
+  --po-line: rgba(150, 170, 230, 0.16);
+  --po-line-strong: rgba(150, 170, 230, 0.32);
+  --po-ink: #e8eaf4;
+  --po-dim: #8d93b0;
+  --po-accent: #7cf0d0;
+  --po-accent-ink: #04140f;
+  --po-gold: #ffd479;
+  --po-focus: #a9c2ff;
+  --po-good: #7fe0a8;
+  --po-bad: #ff8a7a;
+  --po-display: 'Segoe UI Variable Display', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --po-body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --po-mono: ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace;
+  /* Room taken by a host page's own bars (thievery.co.uk). Measured in script. */
+  --po-top: 0px;
+  --po-bottom: 0px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--po-void); color: var(--po-ink);
+  font: 14px/1.4 var(--po-body);
+  overflow: hidden; overscroll-behavior: none;
+  -webkit-user-select: none; user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+[hidden] { display: none !important; }
+canvas#board { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+
+/* ---------- Top bar ---------- */
+.top {
+  position: fixed; left: 0; right: 0; top: 0; z-index: 5;
+  display: flex; align-items: center; gap: 10px;
+  padding-top: calc(10px + max(env(safe-area-inset-top, 0px), var(--po-top)));
+  padding-left: max(14px, env(safe-area-inset-left, 0px));
+  padding-right: max(14px, env(safe-area-inset-right, 0px));
+  padding-bottom: 8px;
+  pointer-events: none;
+}
+.top > * { pointer-events: auto; }
+.brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.brand svg { width: 26px; height: 26px; flex: none; }
+.brand h1 { margin: 0; font: 700 16px/1.1 var(--po-display); white-space: nowrap; }
+.brand .where { display: block; font: 500 12px/1.2 var(--po-body); color: var(--po-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
+.spacer { flex: 1; }
+.nav { display: flex; gap: 6px; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 36px; padding: 0 12px; border-radius: 10px;
+  border: 1px solid var(--po-line); background: var(--po-panel);
+  font: 600 13px/1 var(--po-body); color: var(--po-ink); cursor: pointer;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  touch-action: manipulation;
+}
+.btn:hover { border-color: var(--po-line-strong); }
+.btn:focus-visible { outline: 2px solid var(--po-focus); outline-offset: 1px; }
+.btn[aria-pressed="true"] { background: var(--po-accent); color: var(--po-accent-ink); border-color: transparent; }
+.btn.primary { background: var(--po-accent); color: var(--po-accent-ink); border-color: transparent; }
+.btn.ghost { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.btn svg { width: 16px; height: 16px; flex: none; }
+.btn.po-sq { padding: 0; width: 38px; }
+.btn .lbl { white-space: nowrap; }
+
+/* ---------- Brief and HUD ---------- */
+.brief {
+  position: fixed; z-index: 4; left: 50%; transform: translateX(-50%);
+  top: calc(58px + max(env(safe-area-inset-top, 0px), var(--po-top)));
+  width: min(640px, calc(100% - 24px));
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 8px 12px; border-radius: 12px;
+  background: var(--po-panel); border: 1px solid var(--po-line);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.brief .txt { flex: 1; min-width: 0; }
+.brief .concept { font: 700 10.5px/1.2 var(--po-body); letter-spacing: .1em; text-transform: uppercase; color: var(--po-accent); }
+.brief .title { font: 650 14px/1.25 var(--po-display); }
+.brief p { margin: 2px 0 0; color: var(--po-dim); font-size: 12.5px; line-height: 1.4; }
+.brief.short p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hud { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; font: 12px var(--po-mono); font-variant-numeric: tabular-nums; color: var(--po-dim); }
+.hud .dots { display: flex; gap: 5px; }
+.hud .dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid currentColor; opacity: .55; }
+.hud .dot.lit { opacity: 1; background: currentColor; box-shadow: 0 0 8px currentColor; }
+.hud b { color: var(--po-ink); font-weight: 600; }
+
+/* ---------- Dock ---------- */
+.dock {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding-left: max(10px, env(safe-area-inset-left, 0px));
+  padding-right: max(10px, env(safe-area-inset-right, 0px));
+  padding-bottom: calc(10px + max(env(safe-area-inset-bottom, 0px), var(--po-bottom)));
+  pointer-events: none;
+}
+.dock > * { pointer-events: auto; }
+.selbar {
+  display: flex; align-items: center; gap: 8px; max-width: min(720px, 100%);
+  padding: 6px 8px; border-radius: 12px; background: var(--po-panel); border: 1px solid var(--po-line);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+}
+.selbar .name { font: 600 13px var(--po-body); white-space: nowrap; }
+.selbar .about { font-size: 12px; color: var(--po-dim); min-width: 0; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
+.selbar .ang { font: 600 13px var(--po-mono); min-width: 54px; text-align: center; font-variant-numeric: tabular-nums; }
+.slot { min-height: 50px; display: flex; align-items: flex-end; justify-content: center; max-width: 100%; }
+.trayrow { display: flex; gap: 8px; align-items: stretch; max-width: 100%; }
+.tray {
+  display: flex; gap: 6px; padding: 6px; border-radius: 14px; overflow-x: auto; scrollbar-width: thin;
+  background: var(--po-panel); border: 1px solid var(--po-line); max-width: 100%;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  touch-action: pan-x;
+}
+.piece {
+  position: relative; flex: none; width: 58px; height: 58px; border-radius: 10px;
+  border: 1px solid var(--po-line); background: var(--po-bench); cursor: grab; color: var(--po-ink); font: inherit;
+  display: grid; place-items: center; padding: 0; touch-action: none;
+}
+.piece canvas { width: 40px; height: 40px; pointer-events: none; }
+.piece .n { position: absolute; right: 4px; bottom: 2px; font: 700 11px var(--po-mono); color: var(--po-ink); }
+.piece[aria-pressed="true"] { border-color: var(--po-accent); box-shadow: 0 0 0 1px var(--po-accent) inset; }
+.piece:disabled { opacity: .3; cursor: default; }
+.piece:focus-visible { outline: 2px solid var(--po-focus); outline-offset: 1px; }
+.side { display: flex; flex-direction: column; gap: 6px; }
+.side .btn { min-height: 26px; flex: 1; font-size: 12px; padding: 0 10px; }
+.tip { margin: 0; font-size: 12px; color: var(--po-dim); text-align: center; text-shadow: 0 1px 6px var(--po-void); }
+.tip kbd { font: 11px var(--po-mono); color: var(--po-ink); }
+
+/* ---------- Panels ---------- */
+.scrim { position: fixed; inset: 0; z-index: 20; background: rgba(3, 4, 9, .6); display: grid; place-items: center; padding: 16px; }
+.panel {
+  width: min(640px, 100%); max-height: calc(100% - 16px); overflow-y: auto;
+  background: var(--po-panel-solid); border: 1px solid var(--po-line); border-radius: 16px;
+  padding: 18px; display: grid; gap: 14px; user-select: text; -webkit-user-select: text;
+}
+.panel header { display: flex; align-items: center; gap: 10px; }
+.panel h2 { margin: 0; flex: 1; font: 700 18px/1.2 var(--po-display); }
+.panel h3 { margin: 0 0 4px; font: 700 13.5px/1.3 var(--po-display); color: var(--po-ink); }
+.panel p { margin: 0; color: var(--po-dim); font-size: 13.5px; line-height: 1.5; max-width: 65ch; }
+.panel p b { color: var(--po-ink); font-weight: 600; }
+.panel .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.lv {
+  text-align: left; padding: 10px; border-radius: 12px; border: 1px solid var(--po-line);
+  background: var(--po-bench); cursor: pointer; display: grid; gap: 3px; font: inherit; color: var(--po-ink);
+}
+.lv:hover, .lv:focus-visible { border-color: var(--po-line-strong); outline: none; }
+.lv .num { font: 700 11px var(--po-mono); color: var(--po-dim); }
+.lv .t { font: 650 13.5px/1.25 var(--po-display); }
+.lv .c { font-size: 11.5px; color: var(--po-dim); }
+.lv .stars { font-size: 12px; color: var(--po-gold); letter-spacing: 1px; min-height: 16px; }
+.lv.next { border-color: var(--po-accent); }
+.stats { display: flex; flex-wrap: wrap; gap: 6px 16px; font: 12.5px var(--po-mono); color: var(--po-dim); font-variant-numeric: tabular-nums; }
+.stats b { color: var(--po-ink); font-weight: 600; }
+.daycard { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--po-line); border-radius: 12px; }
+.daynav { display: flex; align-items: center; gap: 8px; }
+.daynav .d { flex: 1; text-align: center; font: 600 13px var(--po-body); }
+.msg { font-size: 12.5px; color: var(--po-accent); min-height: 1em; }
+.win { text-align: center; justify-items: center; }
+.win .big { font: 800 26px/1.1 var(--po-display); }
+.win .stars { font-size: 30px; color: var(--po-gold); letter-spacing: 4px; }
+.learn section { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--po-line); }
+.learn .eq { font: 13px var(--po-mono); color: var(--po-ink); background: var(--po-bench); border: 1px solid var(--po-line); border-radius: 8px; padding: 6px 10px; justify-self: start; }
+.learn table { border-collapse: collapse; font: 12.5px var(--po-mono); color: var(--po-dim); }
+.learn td, .learn th { padding: 3px 10px 3px 0; text-align: left; font-weight: 500; }
+.learn th { color: var(--po-ink); }
+.demo { display: grid; gap: 8px; }
+.demo canvas { width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 10px; border: 1px solid var(--po-line); background: var(--po-bench); touch-action: none; }
+.demo .ctl { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 12.5px; color: var(--po-dim); }
+.demo input[type=range] { flex: 1; min-width: 140px; accent-color: var(--po-accent); }
+.demo output { font: 12.5px var(--po-mono); color: var(--po-ink); font-variant-numeric: tabular-nums; }
+.seg { display: inline-flex; border: 1px solid var(--po-line); border-radius: 9px; overflow: hidden; }
+.seg button { border: 0; background: transparent; padding: 6px 10px; font: 600 12px var(--po-body); cursor: pointer; color: var(--po-dim); }
+.seg button[aria-pressed="true"] { background: var(--po-accent); color: var(--po-accent-ink); }
+
+/* ---------- Tour ---------- */
+.tour {
+  position: fixed; z-index: 30; left: 50%; transform: translateX(-50%);
+  bottom: calc(160px + max(env(safe-area-inset-bottom, 0px), var(--po-bottom)));
+  width: min(420px, calc(100% - 24px));
+  background: var(--po-panel-solid); border: 1px solid var(--po-accent); border-radius: 14px;
+  padding: 14px; display: grid; gap: 8px; box-shadow: 0 10px 40px rgba(0,0,0,.5);
+}
+.tour h2 { margin: 0; font: 700 15px var(--po-display); }
+.tour p { margin: 0; color: var(--po-dim); font-size: 13px; }
+.tour .row { display: flex; align-items: center; gap: 8px; }
+.tour .step { flex: 1; font: 12px var(--po-mono); color: var(--po-dim); }
+.ring { position: fixed; z-index: 29; border: 2px solid var(--po-accent); border-radius: 14px; pointer-events: none; box-shadow: 0 0 0 4000px rgba(3,4,9,.25); transition: all .25s; }
+.toast {
+  position: fixed; z-index: 40; left: 50%; transform: translateX(-50%);
+  top: calc(64px + max(env(safe-area-inset-top, 0px), var(--po-top)));
+  background: var(--po-panel-solid); border: 1px solid var(--po-line-strong); border-radius: 10px;
+  padding: 8px 14px; font-size: 13px; pointer-events: none;
+}
+
+@media (max-width: 720px) {
+  .btn .lbl.opt { display: none; }
+  .btn.opt-icon { padding: 0; width: 38px; }
+  .brand h1 { font-size: 15px; }
+  .brand .where { max-width: 34vw; }
+}
+@media (max-width: 420px) {
+  .brief { flex-wrap: wrap; gap: 4px 10px; }
+  .brief .txt { flex-basis: 100%; }
+  .brief.short p { -webkit-line-clamp: 1; }
+  .hud { flex-direction: row-reverse; align-items: center; justify-content: flex-end; gap: 10px; width: 100%; }
+  .brand svg { display: none; }
+  .nav { gap: 4px; }
+  .btn.po-sq, .btn.opt-icon { width: 34px; }
+  .piece { width: 52px; height: 52px; }
+  .piece canvas { width: 36px; height: 36px; }
+  .selbar .about { display: none; }
+  .tip { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .ring { transition: none; } }
+</style>
+</head>
+<body>
+<main id="play"><canvas id="board" aria-label="The optics bench. Lasers, pieces and targets on a 12 by 8 grid."></canvas></main>
+
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 22 L13 17" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M16 9 L23 21 L9 21 Z" fill="rgba(170,190,255,.25)" stroke="#cfd8ff" stroke-width="1.4"/><path d="M19 16 L30 10" stroke="#ff5d5d" stroke-width="1.8"/><path d="M19 16.5 L30 14" stroke="#ffe15d" stroke-width="1.8"/><path d="M19 17 L30 18" stroke="#5dff9b" stroke-width="1.8"/><path d="M19 17.5 L30 22" stroke="#5d8bff" stroke-width="1.8"/></svg>
+    <div><h1>Pinball Optics</h1><span class="where" id="where"></span></div>
+  </div>
+  <div class="spacer"></div>
+  <nav class="nav" id="nav">
+    <button class="btn opt-icon" id="levelsBtn" title="Levels"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg><span class="lbl opt">Levels</span></button>
+    <button class="btn opt-icon" id="dailyBtn" title="Daily puzzle"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="3" width="12" height="11" rx="1.5"/><path d="M2 6.5h12M5 1.5v3M11 1.5v3"/></svg><span class="lbl opt">Daily</span></button>
+    <button class="btn opt-icon" id="sandboxBtn" title="Sandbox"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 12l4-8 3 5 2-3 3 6z"/></svg><span class="lbl opt">Sandbox</span></button>
+    <button class="btn opt-icon" id="learnBtn" title="How light bends"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M1 5l6 3 8-1"/><path d="M7 8v6" stroke-dasharray="1.5 1.5"/></svg><span class="lbl opt">How light bends</span></button>
+    <button class="btn po-sq" id="helpBtn" title="Tour"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6.2"/><path d="M6.2 6.2a1.9 1.9 0 1 1 2.6 1.8c-.6.3-.8.7-.8 1.3"/><circle cx="8" cy="11.6" r=".5" fill="currentColor"/></svg></button>
+  </nav>
+</header>
+
+<div class="brief short" id="brief">
+  <div class="txt" id="briefTxt">
+    <div class="concept" id="briefConcept"></div>
+    <div class="title" id="briefTitle"></div>
+    <p id="briefText"></p>
+  </div>
+  <div class="hud" id="hud" aria-live="polite">
+    <div class="dots" id="hudDots"></div>
+    <div id="hudPieces"></div>
+  </div>
+</div>
+
+<footer class="dock" id="dock">
+  <div class="slot">
+  <div class="selbar" id="selBar" hidden>
+    <button class="btn po-sq" id="rotL" title="Turn anticlockwise (Q)" aria-label="Turn anticlockwise"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3.5 8a4.5 4.5 0 1 0 1.4-3.3"/><path d="M4.5 1.8v3.2h3.2"/></svg></button>
+    <span class="ang" id="selAng">0°</span>
+    <button class="btn po-sq" id="rotR" title="Turn clockwise (E)" aria-label="Turn clockwise"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12.5 8a4.5 4.5 0 1 1-1.4-3.3"/><path d="M11.5 1.8v3.2H8.3"/></svg></button>
+    <div style="min-width:0"><div class="name" id="selName"></div><div class="about" id="selAbout"></div></div>
+    <button class="btn" id="selRemove" title="Put it back (Delete)">Remove</button>
+  </div>
+  <p class="tip" id="tip">Drag a piece onto the beam. Drag the ring to turn it. <kbd>Q</kbd>/<kbd>E</kbd> turn, arrows move.</p>
+  </div>
+  <div class="trayrow">
+    <div class="tray" id="tray" role="toolbar" aria-label="Pieces"></div>
+    <div class="side">
+      <button class="btn" id="resetBtn" title="Take every piece back">Reset</button>
+      <button class="btn" id="anglesBtn" aria-pressed="false" title="Show the normal and the angles where light meets a surface">Angles</button>
+    </div>
+  </div>
+</footer>
+
+<div class="scrim" id="levelsPanel" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="lvH">
+  <header><h2 id="lvH">Levels</h2><button class="btn" data-close>Close</button></header>
+  <p>Each level teaches one thing light does. Light every target; the fewer pieces you use, the more stars.</p>
+  <div class="levels" id="levelList"></div>
+</div></div>
+
+<div class="scrim" id="dailyPanel" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="dyH">
+  <header><h2 id="dyH">Daily puzzle</h2><button class="btn" data-close>Close</button></header>
+  <p>One puzzle a day, the same for everyone, built from the date. Par is two pieces: the puzzle is checked to need two, and to be solvable with two.</p>
+  <div class="daycard">
+    <div class="daynav"><button class="btn po-sq" id="dayPrev" aria-label="Earlier day">‹</button><div class="d" id="dayLabel"></div><button class="btn po-sq" id="dayNext" aria-label="Later day">›</button></div>
+    <div id="dayTitle" style="font:650 15px var(--po-display)"></div>
+    <p id="dayBlurb"></p>
+    <div class="stats" id="dayStatus"></div>
+    <div class="row"><button class="btn primary" id="dayPlay">Play</button><button class="btn" id="dayShare" hidden>Share result</button></div>
+    <div class="msg" id="dayMsg"></div>
+  </div>
+  <div class="stats" id="streakStats"></div>
+  <p>Solving on the day keeps your streak going. Past days can be played any time but don't count towards it.</p>
+</div></div>
+
+<div class="scrim" id="winPanel" hidden><div class="panel win" role="dialog" aria-modal="true" aria-labelledby="winH">
+  <div class="big" id="winH">All lit!</div>
+  <div class="stars" id="winStars"></div>
+  <p id="winText"></p>
+  <div class="row" style="justify-content:center">
+    <button class="btn" id="winStay">Keep playing</button>
+    <button class="btn" id="winShare" hidden>Share</button>
+    <button class="btn primary" id="winNext">Next level</button>
+  </div>
+  <div class="msg" id="winMsg"></div>
+</div></div>
+
+<div class="scrim" id="learnPanel" hidden><div class="panel learn" role="dialog" aria-modal="true" aria-labelledby="leH">
+  <header><h2 id="leH">How light bends</h2><button class="btn" data-close>Close</button></header>
+  <p>Everything on the board is worked out ray by ray, from the same rules physicists use. Here they are, short.</p>
+  <section>
+    <h3>Reflection</h3>
+    <p>At a mirror, the angle in equals the angle out, both measured from the <b>normal</b> (the line square to the surface). Turn a mirror by θ and the beam swings by 2θ. Press <b>Angles</b> to see the normals on the board.</p>
+  </section>
+  <section>
+    <h3>Refraction: Snell's law</h3>
+    <p>Light travels more slowly in glass, at c / n, where n is the <b>refractive index</b>. Watch the pulses on the board bunch up inside glass. Crossing into a slower medium, a beam bends towards the normal:</p>
+    <div class="eq">n₁ sin θ₁ = n₂ sin θ₂</div>
+    <div class="demo">
+      <canvas id="snell" width="640" height="360" aria-label="Snell's law demonstration"></canvas>
+      <div class="ctl">
+        <span class="seg" id="snellDir"><button aria-pressed="true" data-v="in">Air → glass</button><button aria-pressed="false" data-v="out">Glass → air</button></span>
+        <span class="seg" id="snellCol"><button aria-pressed="false" data-v="450">Blue</button><button aria-pressed="true" data-v="532">Green</button><button aria-pressed="false" data-v="650">Red</button></span>
+      </div>
+      <div class="ctl"><label for="snellAng">Angle in</label><input type="range" id="snellAng" min="0" max="89" value="40"><output id="snellOut"></output></div>
+    </div>
+  </section>
+  <section>
+    <h3>Total internal reflection</h3>
+    <p>Going from glass out into air, the beam bends away from the normal. Past the <b>critical angle</b>, where sin θ = 1/n, there is no way out at all and every bit of light reflects. That is how the prisms in binoculars and the light in optical fibres work. Try it above with Glass → air.</p>
+  </section>
+  <section>
+    <h3>Partial reflection</h3>
+    <p>Every glass surface also reflects some light, by the <b>Fresnel equations</b>: about 4% head on, rising to 100% at a grazing angle. On the board these are the faint beams. They are traced like any other light.</p>
+  </section>
+  <section>
+    <h3>Dispersion: why prisms make rainbows</h3>
+    <p>The refractive index is a little larger for violet light than for red (Cauchy's formula, n = A + B/λ²), so violet bends more. The prisms here are dense flint glass, which spreads colours far more than the crown glass of the lenses and blocks:</p>
+    <table id="nTable"></table>
+  </section>
+  <section>
+    <h3>Lenses and curved mirrors</h3>
+    <p>A convex lens is thickest in the middle: rays further from the centre meet a steeper surface and bend more, so parallel light comes to a <b>focus</b>. A concave lens spreads it instead. The lensmaker's equation gives the focal length from the glass and the curvature:</p>
+    <div class="eq">1/f = (n − 1)(1/R₁ − 1/R₂)</div>
+    <p>The lenses here have R = 1 cell, so f ≈ 1 cell. A hollow mirror focuses at f = R/2; the curved mirror has R = 3 cells, so f = 1.5. Outer rays focus a little short of the inner ones: that is <b>spherical aberration</b>, and you can see it.</p>
+  </section>
+  <section>
+    <h3>Splitters and filters</h3>
+    <p>A beam splitter is a very thin, half-silvered film: half the light passes, half reflects. A coloured filter passes its own colour (90% of it) and absorbs the rest. White light is all colours together, which is why a white target needs red, green and blue at once.</p>
+  </section>
+  <section>
+    <h3>What is simplified</h3>
+    <p>The board is flat (2D). Light is traced as rays, so there is no diffraction or interference. White light is sampled at six wavelengths, light is unpolarised, and mirrors reflect 96%. Everything else, from the angles to the share of light reflected, is computed exactly.</p>
+  </section>
+</div></div>
+
+<div class="tour" id="tour" hidden role="dialog" aria-labelledby="tourTitle">
+  <h2 id="tourTitle"></h2>
+  <p id="tourText"></p>
+  <div class="row"><span class="step" id="tourStep"></span><button class="btn ghost" id="tourSkip">Skip tour</button><button class="btn primary" id="tourNext">Next</button></div>
+</div>
+<div class="ring" id="tourRing" hidden></div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="optics.js"></script>
+<script src="levels.js"></script>
+<script src="daily.js"></script>
+<script>
+(function () {
+'use strict';
+const O = window.Optics, D = window.Daily, LEVELS = window.LEVELS;
+const W = O.BOARD_W, H = O.BOARD_H, STEP = O.STEP;
+const $ = (id) => document.getElementById(id);
+const DAILY_FIRST = '2026-12-02';
+
+/* ================= Storage =================
+   Every key starts po- (see the README for what each holds). */
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('po-' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('po-' + k, JSON.stringify(v)); } catch (e) {} },
+};
+const settings = Object.assign({ angles: false, pulses: true }, store.get('settings', {}));
+
+/* ================= Pieces ================= */
+const NAMES = { mirror: 'Flat mirror', curved: 'Curved mirror', convex: 'Convex lens', concave: 'Concave lens', prism: 'Prism', block: 'Glass block', splitter: 'Beam splitter', filter: 'Filter', absorber: 'Absorber', laser: 'Laser', target: 'Target', wall: 'Wall' };
+const DEFAULT_A = { mirror: 45, splitter: 45, block: 45 };
+const COLOR_CSS = { red: '#ff5a52', green: '#4dff8f', blue: '#5a8cff', white: '#f4f4ff', any: '#ffd479' };
+const fmtN = (mat, lam) => O.nOf(O.MATERIALS[mat], lam).toFixed(3);
+function aboutOf(it) {
+  switch (it.type) {
+    case 'mirror': return 'Reflects 96% of the light, at the angle it came in.';
+    case 'curved': return 'Hollow side focuses parallel light 1.5 cells away (f = R/2, R = 3). Back side spreads it.';
+    case 'convex': return `Crown glass, n = ${fmtN('crown', 650)} (red) to ${fmtN('crown', 450)} (blue). Focal length about 1 cell.`;
+    case 'concave': return `Crown glass, n ≈ ${fmtN('crown', 532)}. Spreads light as if from a point 1 cell in front.`;
+    case 'prism': return `Dense flint glass, n = ${fmtN('flint', 650)} (red) to ${fmtN('flint', 450)} (blue): strong dispersion. Critical angle ≈ 35°.`;
+    case 'block': return `Crown glass, n ≈ ${fmtN('crown', 532)}. Shifts a beam sideways. Critical angle ≈ 41°.`;
+    case 'splitter': return 'Half-silvered film: half the light passes, half reflects.';
+    case 'filter': return `Passes ${it.color} light (90%) and absorbs every other colour.`;
+    case 'absorber': return 'Matte black. Soaks up whatever hits it.';
+    case 'laser': return (it.color === 'white' ? 'White light, sampled at 440 to 650 nm' : `${O.LASER_LAM[it.color]} nm`) + (it.broad ? ', in a wide beam of five rays.' : '.');
+    case 'target': {
+      const need = Math.round((it.need ?? 0.4) * 100);
+      const what = it.color === 'any' ? 'light of any colour' : it.color === 'white' ? 'red, green and blue together' : `${it.color} light`;
+      return `Needs ${need}% of a beam of ${what}${it.pure ? ', and no other colour' : ''}.`;
+    }
+    case 'wall': return 'Stops light.';
+  }
+  return '';
+}
+const keyOf = (it) => (it.type === 'filter' ? `filter:${it.color}` : it.type === 'laser' ? `laser:${it.color}${it.broad ? ':broad' : ''}` : it.type === 'target' ? `target:${it.color}` : it.type);
+function itemFromKey(k) {
+  const [type, color, broad] = k.split(':');
+  const it = { type };
+  if (color) it.color = color;
+  if (broad) it.broad = true;
+  it.a = DEFAULT_A[type] || 0;
+  return it;
+}
+const SANDBOX_TRAY = ['mirror', 'curved', 'convex', 'concave', 'prism', 'block', 'splitter', 'filter:red', 'filter:green', 'filter:blue', 'absorber', 'wall',
+  'laser:red', 'laser:green', 'laser:blue', 'laser:white', 'laser:red:broad', 'target:any', 'target:red', 'target:green', 'target:blue', 'target:white'];
+
+/* ================= State ================= */
+let nextId = 1;
+const withId = (it) => ({ ...it, id: nextId++ });
+const S = {
+  mode: 'level', levelIdx: 0, day: null, puzzle: null,
+  base: [], placed: [], inv: {}, par: 0,
+  selected: null, armed: null,
+  tr: null, ev: null, litBefore: [], won: false, wonPieces: Infinity,
+};
+const all = () => S.base.concat(S.placed);
+const sceneObj = () => ({ w: W, h: H, items: all() });
+const movable = (it) => S.mode === 'sandbox' || S.placed.includes(it);
+function remaining(key) {
+  if (S.mode === 'sandbox') return Infinity;
+  return (S.inv[key] || 0) - S.placed.filter(p => keyOf(p) === key).length;
+}
+const cellTaken = (x, y, except) => all().some(it => it !== except && D.cellOf(it) === y * W + x);
+
+/* ================= Modes ================= */
+function startLevel(i) {
+  const lv = LEVELS[Math.max(0, Math.min(LEVELS.length - 1, i))];
+  S.mode = 'level'; S.levelIdx = LEVELS.indexOf(lv); S.puzzle = lv;
+  S.base = lv.items.map(it => withId({ ...it, fixed: true }));
+  S.inv = { ...lv.inv }; S.par = lv.par;
+  begin(lv.concept, `${S.levelIdx + 1}. ${lv.title}`, lv.text, `Level ${S.levelIdx + 1} of ${LEVELS.length}`);
+}
+function startDaily(day) {
+  const p = D.dailyPuzzle(day);
+  S.mode = 'daily'; S.day = day; S.puzzle = p;
+  S.base = p.items.map(it => withId({ ...it, fixed: true }));
+  S.inv = { ...p.inv }; S.par = p.par;
+  begin(day === todayKey() ? 'Daily puzzle' : 'Daily puzzle · past day', p.title, p.blurb + ' Par is two pieces.', `Daily · ${dayLabel(day)}`);
+}
+function startSandbox() {
+  S.mode = 'sandbox'; S.puzzle = null;
+  const saved = store.get('sandbox', null);
+  const items = Array.isArray(saved) && saved.length ? saved : SANDBOX_START;
+  S.base = []; S.inv = {}; S.par = 0;
+  begin('Sandbox', 'Free play', 'Everything is unlimited and everything moves, lasers and targets too. Build whatever you like.', 'Sandbox');
+  S.placed = items.filter(validItem).map(it => withId(it));
+  retrace(); syncTray(); saveLast();
+}
+const SANDBOX_START = [
+  { type: 'laser', x: 0, y: 2, a: 0, color: 'white' }, { type: 'prism', x: 3, y: 2, a: 37.5 },
+  { type: 'laser', x: 0, y: 6, a: 0, color: 'red', broad: true }, { type: 'convex', x: 4, y: 6, a: 0 },
+  { type: 'target', x: 5, y: 6, color: 'red', r: 0.14, need: 0.8 }, { type: 'mirror', x: 9, y: 6, a: 45 },
+];
+function validItem(it) {
+  return it && typeof it === 'object' && (O.GEOM[it.type] || it.type === 'target' || it.type === 'wall') &&
+    Number.isInteger(it.x) && Number.isInteger(it.y) && it.x >= 0 && it.y >= 0 && it.x < W && it.y < H;
+}
+function begin(concept, title, text, where) {
+  S.placed = []; S.selected = null; S.armed = null; S.won = false; S.wonPieces = Infinity; S.litBefore = [];
+  $('briefConcept').textContent = concept; $('briefTitle').textContent = title; $('briefText').textContent = text;
+  $('where').textContent = where;
+  restorePlacement();
+  buildTray(); retrace(); syncSel(); layout(); saveLast();
+}
+// The pieces on the board survive a reload (but not a change of puzzle).
+function placementKey() { return S.mode === 'level' ? 'level:' + S.puzzle.id : S.mode === 'daily' ? 'daily:' + S.day : 'sandbox'; }
+function saveLast() {
+  const last = { mode: S.mode, level: S.levelIdx, day: S.day };
+  if (S.mode !== 'sandbox') last.board = { key: placementKey(), placed: S.placed.map(strip) };
+  store.set('last', last);
+  if (S.mode === 'sandbox') store.set('sandbox', S.placed.map(strip));
+}
+function restorePlacement() {
+  if (S.mode === 'sandbox') return;
+  const last = store.get('last', null);
+  if (!last || !last.board || last.board.key !== placementKey() || !Array.isArray(last.board.placed)) return;
+  for (const it of last.board.placed) {
+    if (!validItem(it) || cellTaken(it.x, it.y) || remaining(keyOf(it)) <= 0) continue;
+    S.placed.push(withId(it));
+  }
+}
+const strip = (it) => { const o = { ...it }; delete o.id; delete o.fixed; return o; };
+
+/* ================= Light ================= */
+function retrace() {
+  const sc = sceneObj();
+  S.tr = O.trace(sc);
+  S.ev = O.evaluate(sc, S.tr);
+  // Flash targets that just lit.
+  const lit = S.ev.lit;
+  const targets = S.tr.compiled.targets;
+  lit.forEach((on, i) => { if (on && !S.litBefore[i]) flashes.push({ x: targets[i].x, y: targets[i].y, t: now(), color: targets[i].item.color }); });
+  if (lit.some((on, i) => on && !S.litBefore[i])) chime(lit.filter(Boolean).length);
+  S.litBefore = lit.slice();
+  updateHud();
+  dirty = true;
+}
+function updateHud() {
+  const dots = $('hudDots'); dots.textContent = '';
+  const T = S.tr.compiled.targets;
+  T.forEach((g, i) => {
+    const d = document.createElement('span');
+    d.className = 'dot' + (S.ev.lit[i] ? ' lit' : '');
+    d.style.color = COLOR_CSS[g.item.color || 'any'];
+    d.title = `${g.item.color || 'any'} target ${S.ev.lit[i] ? 'lit' : 'dark'}`;
+    dots.appendChild(d);
+  });
+  const n = S.placed.length;
+  $('hudPieces').innerHTML = S.mode === 'sandbox' ? `<b>${T.filter((_, i) => S.ev.lit[i]).length}</b>/${T.length} lit` : `<b>${S.ev.count}</b>/${S.ev.total} lit · <b>${n}</b> piece${n === 1 ? '' : 's'} · par ${S.par}`;
+}
+/** After a move is finished (not during a drag): is it solved? */
+function settle() {
+  saveLast();
+  if (S.mode === 'sandbox' || !S.ev.all) { S.won = false; return; }
+  const n = S.placed.length;
+  if (S.won && n >= S.wonPieces) return;
+  S.won = true; S.wonPieces = n;
+  if (S.mode === 'level') {
+    const best = store.get('levels', {});
+    if (!(best[S.puzzle.id] <= n)) { best[S.puzzle.id] = n; store.set('levels', best); }
+  } else rememberDaily(S.day, n);
+  setTimeout(showWin, 650);
+}
+const starsFor = (n, par) => (n <= par ? 3 : n === par + 1 ? 2 : 1);
+const starText = (k) => '★'.repeat(k) + '☆'.repeat(3 - k);
+
+/* ================= Daily: history, streak, share ================= */
+const todayKey = () => D.dayKey();
+const dayNum = (k) => Math.floor(Date.parse(k + 'T00:00:00Z') / 86400000);
+const keyOfNum = (n) => new Date(n * 86400000).toISOString().slice(0, 10);
+const dayLabel = (k) => new Date(k + 'T12:00:00Z').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+function readHistory() { const h = store.get('daily', {}); return h && typeof h === 'object' && !Array.isArray(h) ? h : {}; }
+function rememberDaily(day, pieces) {
+  const h = readHistory();
+  const late = day !== todayKey();
+  const old = h[day];
+  if (old && old.pieces <= pieces && (!old.late || late)) return;
+  h[day] = { pieces, par: S.par, ...(late && !(old && !old.late) ? { late: true } : {}) };
+  const keys = Object.keys(h).sort();
+  while (keys.length > 400) delete h[keys.shift()];
+  store.set('daily', h);
+}
+function dailyStats() {
+  const h = readHistory();
+  const onTime = Object.keys(h).filter(k => !h[k].late && /^\d{4}-\d{2}-\d{2}$/.test(k)).map(dayNum).sort((a, b) => a - b);
+  let best = 0, run = 0, prev = null;
+  for (const n of onTime) { run = prev !== null && n === prev + 1 ? run + 1 : 1; best = Math.max(best, run); prev = n; }
+  const set = new Set(onTime), today = dayNum(todayKey());
+  let streak = 0;
+  for (let n = set.has(today) ? today : today - 1; set.has(n); n--) streak++;
+  const vals = Object.values(h);
+  const atPar = vals.filter(r => r.pieces <= (r.par || 2)).length;
+  return { streak, best, solved: vals.length, atPar };
+}
+const EMOJI = { red: '🟥', green: '🟩', blue: '🟦', white: '⬜', any: '🟨' };
+function shareText(day) {
+  const h = readHistory()[day];
+  if (!h) return null;
+  const p = D.dailyPuzzle(day);
+  const { streak } = dailyStats();
+  const targets = p.items.filter(i => i.type === 'target').map(t => EMOJI[t.color || 'any']).join('');
+  const link = location.origin + location.pathname + '?daily=' + day;
+  const lines = [
+    `Pinball Optics · daily ${dayLabel(day)}`,
+    `${p.title}: ${targets} lit with ${h.pieces} piece${h.pieces === 1 ? '' : 's'} (par ${h.par || p.par}) ${starText(starsFor(h.pieces, h.par || p.par))}`,
+  ];
+  if (day === todayKey() && streak > 1) lines.push(`🔥 ${streak}-day streak`);
+  lines.push(link);
+  return lines.join('\n');
+}
+async function share(day, msgEl) {
+  const text = shareText(day);
+  if (!text) return;
+  try {
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) { await navigator.share({ text }); return; }
+    await navigator.clipboard.writeText(text);
+    msgEl.textContent = 'Copied. It shows how you did, not how.';
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    window.prompt('Copy this:', text);
+  }
+}
+
+/* ================= Layout and drawing ================= */
+const canvas = $('board'), ctx = canvas.getContext('2d');
+let DPR = 1, VW = 0, VH = 0;
+const view = { s: 50, ox: 0, oy: 0, rot: false };
+let dirty = true;
+const now = () => performance.now() / 1000;
+
+let chromeTop = 0, chromeBottom = 0;
+function measureChrome() {
+  const bar = document.querySelector('.site-bar');
+  chromeTop = bar ? Math.max(0, Math.round(bar.getBoundingClientRect().bottom)) : 0;
+  const tabs = bar && bar.querySelector('.menu-nav');
+  chromeBottom = tabs && getComputedStyle(tabs).position === 'fixed' ? Math.max(0, Math.round(window.innerHeight - tabs.getBoundingClientRect().top)) : 0;
+  document.documentElement.style.setProperty('--po-top', chromeTop + 'px');
+  document.documentElement.style.setProperty('--po-bottom', chromeBottom + 'px');
+}
+function layout() {
+  measureChrome();
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  VW = window.innerWidth; VH = window.innerHeight;
+  canvas.width = Math.round(VW * DPR); canvas.height = Math.round(VH * DPR);
+  const top = $('brief').getBoundingClientRect().bottom + 10;
+  const bottom = $('dock').getBoundingClientRect().top - 8;
+  const side = 12;
+  const aw = Math.max(100, VW - 2 * side), ah = Math.max(100, bottom - top);
+  const sNorm = Math.min(aw / W, ah / H), sRot = Math.min(aw / H, ah / W);
+  // A tall phone gets the board turned on its side, so the cells stay big enough for a thumb.
+  view.rot = sRot > sNorm * 1.02;
+  view.s = Math.floor(view.rot ? sRot : sNorm);
+  const bw = (view.rot ? H : W) * view.s, bh = (view.rot ? W : H) * view.s;
+  view.ox = Math.round(side + (aw - bw) / 2);
+  view.oy = Math.round(top + (ah - bh) / 2);
+  dirty = true;
+  if (tourAt >= 0) placeTourRing(TOUR[tourAt]);
+}
+// Board (x across, y down) to screen. Turned: the board's x runs down the screen.
+function toScreen(x, y) { return view.rot ? [view.ox + (H - y) * view.s, view.oy + x * view.s] : [view.ox + x * view.s, view.oy + y * view.s]; }
+function toWorld(px, py) { return view.rot ? [(py - view.oy) / view.s, H - (px - view.ox) / view.s] : [(px - view.ox) / view.s, (py - view.oy) / view.s]; }
+function worldTransform(c, s = view.s, ox = view.ox, oy = view.oy) {
+  if (view.rot) c.setTransform(0, DPR * s, -DPR * s, 0, DPR * (ox + s * H), DPR * oy);
+  else c.setTransform(DPR * s, 0, 0, DPR * s, DPR * ox, DPR * oy);
+}
+const px = (n) => n / view.s;
+
+function rgba([r, g, b], a) { return `rgba(${r},${g},${b},${a})`; }
+const lamCache = new Map();
+const lamRGB = (lam) => { let v = lamCache.get(lam); if (!v) { v = O.lamRGB(lam); lamCache.set(lam, v); } return v; };
+
+function draw() {
+  const c = ctx;
+  c.setTransform(DPR, 0, 0, DPR, 0, 0);
+  c.fillStyle = '#06070d'; c.fillRect(0, 0, VW, VH);
+  worldTransform(c);
+  // The bench.
+  c.fillStyle = '#0b0d17';
+  roundRect(c, -0.06, -0.06, W + 0.12, H + 0.12, 0.18); c.fill();
+  c.strokeStyle = 'rgba(150,170,230,0.18)'; c.lineWidth = px(1); c.stroke();
+  c.fillStyle = 'rgba(150,170,230,0.16)';
+  for (let x = 1; x < W; x++) for (let y = 1; y < H; y++) { c.beginPath(); c.arc(x, y, px(1.3), 0, 7); c.fill(); }
+  // Free cells, when a piece is ready to drop.
+  if (S.armed || dragNew) {
+    c.fillStyle = 'rgba(124,240,208,0.08)';
+    for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) if (!cellTaken(x, y)) { roundRect(c, x + 0.08, y + 0.08, 0.84, 0.84, 0.12); c.fill(); }
+  }
+  for (const it of all()) if (it.type === 'wall') drawItem(c, it);
+  drawBeams(c);
+  for (const it of all()) if (it.type !== 'wall') drawItem(c, it, S.selected === it);
+  if (settings.pulses) drawPulses(c);
+  drawFlashes(c);
+  if (S.selected) drawSelection(c, S.selected);
+  c.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (settings.angles) drawAngles(c);
+}
+function roundRect(c, x, y, w, h, r) {
+  c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
+}
+function drawBeams(c) {
+  const segs = S.tr.segs;
+  c.save();
+  c.globalCompositeOperation = 'lighter';
+  c.lineCap = 'round';
+  for (const s of segs) {
+    const col = lamRGB(s.lam), w = s.w;
+    c.beginPath(); c.moveTo(s.x1, s.y1); c.lineTo(s.x2, s.y2);
+    if (w >= 0.12) { c.strokeStyle = rgba(col, Math.min(0.16, 0.06 + w * 0.12)); c.lineWidth = px(8); c.stroke(); }
+    c.strokeStyle = rgba(col, w >= 0.12 ? Math.min(1, 0.35 + w * 0.7) : Math.min(0.5, 0.12 + w * 4));
+    c.lineWidth = px(w >= 0.12 ? 2 : 1.1);
+    c.stroke();
+  }
+  c.restore();
+}
+// Pulses of light run along every beam; in glass they slow to c/n, so they bunch up.
+function drawPulses(c) {
+  const T = now() * 2.4, P = 1.4;
+  c.save(); c.globalCompositeOperation = 'lighter';
+  for (const s of S.tr.segs) {
+    if (s.w < 0.08) continue;
+    const L = Math.hypot(s.x2 - s.x1, s.y2 - s.y1), ux = (s.x2 - s.x1) / L, uy = (s.y2 - s.y1) / L;
+    const base = (((T - s.t0) % P) + P) % P;
+    c.fillStyle = rgba(lamRGB(s.lam), Math.min(1, 0.25 + s.w));
+    for (let d = base / s.n; d <= L; d += P / s.n) { c.beginPath(); c.arc(s.x1 + ux * d, s.y1 + uy * d, px(2.1), 0, 7); c.fill(); }
+  }
+  c.restore();
+}
+const flashes = [];
+function drawFlashes(c) {
+  const t = now();
+  for (let i = flashes.length - 1; i >= 0; i--) {
+    const f = flashes[i], k = (t - f.t) / 0.9;
+    if (k >= 1) { flashes.splice(i, 1); continue; }
+    c.beginPath(); c.arc(f.x, f.y, 0.25 + k * 0.9, 0, 7);
+    c.strokeStyle = COLOR_CSS[f.color || 'any']; c.globalAlpha = 1 - k; c.lineWidth = px(2); c.stroke(); c.globalAlpha = 1;
+  }
+}
+function drawAngles(c) {
+  // White light meets each surface once per wavelength: label each spot once.
+  const evs = [];
+  for (const e of S.tr.events) if (!evs.some(o => Math.hypot(o.x - e.x, o.y - e.y) < 0.15)) evs.push(e);
+  evs.splice(14);
+  c.font = `600 ${Math.max(10, Math.min(13, view.s * 0.2))}px system-ui, -apple-system, 'Segoe UI', sans-serif`;
+  const boxes = [];
+  c.textBaseline = 'middle';
+  for (const e of evs) {
+    const [ax, ay] = toScreen(e.x - e.nx * 0.42, e.y - e.ny * 0.42), [bx, by] = toScreen(e.x + e.nx * 0.42, e.y + e.ny * 0.42);
+    c.setLineDash([3, 3]); c.strokeStyle = 'rgba(255,255,255,0.55)'; c.lineWidth = 1;
+    c.beginPath(); c.moveTo(ax, ay); c.lineTo(bx, by); c.stroke(); c.setLineDash([]);
+    const d = (r) => Math.round(r * 180 / Math.PI) + '°';
+    const label = e.kind === 'reflect' ? `in ${d(e.ti)} = out ${d(e.ti)}` : e.kind === 'tir' ? `${d(e.ti)} > critical: total reflection` : `${d(e.ti)} → ${d(e.tt)}  (${(e.R * 100).toFixed(1)}% back)`;
+    const [sx, sy] = toScreen(e.x, e.y);
+    const w = c.measureText(label).width + 10;
+    const lx = Math.min(VW - w - 4, Math.max(4, sx + 10));
+    let ly = sy - 16;
+    while (boxes.some(b => Math.abs(b.y - ly) < 20 && lx < b.x + b.w && b.x < lx + w)) ly -= 20;
+    boxes.push({ x: lx, y: ly, w });
+    c.fillStyle = 'rgba(6,7,13,0.82)'; roundRectS(c, lx, ly - 9, w, 18, 5); c.fill();
+    c.fillStyle = e.kind === 'tir' ? '#ffd479' : '#e8eaf4'; c.fillText(label, lx + 5, ly);
+  }
+}
+function roundRectS(c, x, y, w, h, r) { roundRect(c, x, y, w, h, r); }
+
+/** One item, in board units, centred on its cell. Also used for the tray's icons. */
+function drawItem(c, it, selected, iconMode) {
+  const cx = it.type === 'target' && it.fx !== undefined ? it.fx : it.x + 0.5;
+  const cy = it.type === 'target' && it.fy !== undefined ? it.fy : it.y + 0.5;
+  const u = iconMode ? 1 / 40 : px(1);
+  c.save();
+  c.translate(cx, cy);
+  if (it.type === 'wall') {
+    c.fillStyle = '#151927'; c.fillRect(-0.5, -0.5, 1, 1);
+    c.strokeStyle = 'rgba(150,170,230,0.10)'; c.lineWidth = u;
+    c.beginPath();
+    for (let k = -0.5; k <= 0.5; k += 0.25) { c.moveTo(k - 0.5, 0.5); c.lineTo(k, -0.5 + 0.0); }
+    c.save(); c.beginPath(); c.rect(-0.5, -0.5, 1, 1); c.clip();
+    c.beginPath(); for (let k = -1; k <= 1; k += 0.25) { c.moveTo(k, 0.5); c.lineTo(k + 1, -0.5); } c.stroke(); c.restore();
+    c.strokeStyle = 'rgba(150,170,230,0.22)'; c.strokeRect(-0.5 + u / 2, -0.5 + u / 2, 1 - u, 1 - u);
+    c.restore(); return;
+  }
+  if (it.type === 'target') { drawTarget(c, it, u); c.restore(); return; }
+  c.rotate((it.a || 0) * Math.PI / 180);
+  const prims = O.localPrims(it.type, it);
+  switch (it.type) {
+    case 'mirror': {
+      c.lineCap = 'round';
+      c.strokeStyle = '#3d4459'; c.lineWidth = 7 * u; line(c, 0, -0.43, 0, 0.43);
+      c.strokeStyle = '#e9eefc'; c.lineWidth = 3.2 * u; line(c, 0, -0.43, 0, 0.43);
+      break;
+    }
+    case 'splitter': {
+      c.lineCap = 'round';
+      c.strokeStyle = 'rgba(200,215,255,0.25)'; c.lineWidth = 7 * u; line(c, 0, -0.43, 0, 0.43);
+      c.strokeStyle = 'rgba(225,232,255,0.85)'; c.lineWidth = 1.6 * u; c.setLineDash([5 * u, 3 * u]); line(c, 0, -0.43, 0, 0.43); c.setLineDash([]);
+      break;
+    }
+    case 'filter': {
+      const col = COLOR_CSS[it.color];
+      c.fillStyle = col; c.globalAlpha = 0.35; c.fillRect(-0.05, -0.4, 0.1, 0.8); c.globalAlpha = 1;
+      c.strokeStyle = col; c.lineWidth = 1.5 * u; c.strokeRect(-0.05, -0.4, 0.1, 0.8);
+      break;
+    }
+    case 'curved': {
+      const p = prims[0];
+      c.lineCap = 'round';
+      c.beginPath(); c.arc(p.cx, p.cy, p.r, p.mid - p.hs, p.mid + p.hs);
+      c.strokeStyle = '#3d4459'; c.lineWidth = 7 * u; c.stroke();
+      c.strokeStyle = '#e9eefc'; c.lineWidth = 3.2 * u; c.stroke();
+      // Mark the hollow side and its focus.
+      c.fillStyle = 'rgba(233,238,252,0.5)';
+      c.beginPath(); c.arc(-0.2, 0, 1.6 * u, 0, 7); c.fill();
+      break;
+    }
+    case 'convex': case 'concave': case 'prism': case 'block': {
+      glassPath(c, prims);
+      const flint = it.type === 'prism';
+      const g = c.createLinearGradient(-0.4, -0.4, 0.4, 0.4);
+      g.addColorStop(0, flint ? 'rgba(205,190,255,0.30)' : 'rgba(160,210,255,0.26)');
+      g.addColorStop(1, flint ? 'rgba(140,120,220,0.14)' : 'rgba(110,160,230,0.10)');
+      c.fillStyle = g; c.fill();
+      c.strokeStyle = flint ? 'rgba(220,210,255,0.85)' : 'rgba(200,228,255,0.85)'; c.lineWidth = 1.4 * u; c.lineJoin = 'round'; c.stroke();
+      break;
+    }
+    case 'absorber': {
+      roundRect(c, -0.3, -0.3, 0.6, 0.6, 0.08);
+      c.fillStyle = '#0d0e12'; c.fill(); c.strokeStyle = '#30343f'; c.lineWidth = 1.5 * u; c.stroke();
+      c.fillStyle = '#1b1d24'; c.beginPath(); c.arc(0, 0, 0.14, 0, 7); c.fill();
+      break;
+    }
+    case 'laser': {
+      const col = it.color === 'white' ? '#ffffff' : COLOR_CSS[it.color];
+      roundRect(c, -0.36, -0.2, 0.72, 0.4, 0.08);
+      c.fillStyle = '#262c3d'; c.fill(); c.strokeStyle = '#4a536c'; c.lineWidth = 1.4 * u; c.stroke();
+      c.fillStyle = col; c.fillRect(-0.28, -0.05, 0.36, 0.1);
+      c.fillStyle = '#11141d'; c.fillRect(0.26, it.broad ? -0.17 : -0.07, 0.1, it.broad ? 0.34 : 0.14);
+      c.fillStyle = col; c.globalAlpha = 0.9; c.fillRect(0.33, it.broad ? -0.15 : -0.04, 0.03, it.broad ? 0.3 : 0.08); c.globalAlpha = 1;
+      break;
+    }
+  }
+  c.restore();
+  if (it.fixed && !iconMode && it.type !== 'laser') {
+    c.fillStyle = '#5c6580';
+    for (const [bx, by] of [[-0.38, -0.38], [0.38, 0.38]]) { c.beginPath(); c.arc(cx + bx, cy + by, 2.4 * u, 0, 7); c.fill(); }
+  }
+}
+function line(c, x1, y1, x2, y2) { c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); }
+/** The outline of a piece of glass, from its surfaces in order. */
+function glassPath(c, prims) {
+  c.beginPath();
+  let first = true;
+  for (const p of prims) {
+    if (p.k === 's') { if (first) c.moveTo(p.ax, p.ay); else c.lineTo(p.ax, p.ay); c.lineTo(p.bx, p.by); }
+    else { c.arc(p.cx, p.cy, p.r, p.mid - p.hs, p.mid + p.hs); }
+    first = false;
+  }
+  c.closePath();
+}
+function drawTarget(c, it, u) {
+  const r = it.r || 0.24;
+  const idx = S.tr ? S.tr.compiled.targets.findIndex(g => g.item === it) : -1;
+  const lit = idx >= 0 && S.ev && S.ev.lit[idx];
+  const col = COLOR_CSS[it.color || 'any'];
+  if (lit) {
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, r * 2.6);
+    g.addColorStop(0, col); g.addColorStop(0.35, col + '88'); g.addColorStop(1, col + '00');
+    c.fillStyle = g; c.beginPath(); c.arc(0, 0, r * 2.6, 0, 7); c.fill();
+  }
+  c.beginPath(); c.arc(0, 0, r, 0, 7); c.fillStyle = lit ? col : '#0b0d17'; c.fill();
+  c.lineWidth = 2.4 * u; c.strokeStyle = it.sensitive ? '#ffd479' : col; c.stroke();
+  if (it.color === 'white' && !lit) {
+    // Three small arcs: needs all three colours.
+    ['#ff5a52', '#4dff8f', '#5a8cff'].forEach((cc, i) => { c.beginPath(); c.arc(0, 0, r * 0.55, i * 2.09, i * 2.09 + 1.8); c.strokeStyle = cc; c.lineWidth = 2 * u; c.stroke(); });
+  } else {
+    c.beginPath(); c.arc(0, 0, r * 0.45, 0, 7); c.lineWidth = 1.6 * u; c.strokeStyle = lit ? '#06070d' : col; c.stroke();
+  }
+  if (it.pure) { c.setLineDash([2.5 * u, 2.5 * u]); c.beginPath(); c.arc(0, 0, r + 4 * u, 0, 7); c.lineWidth = 1.2 * u; c.strokeStyle = col; c.stroke(); c.setLineDash([]); }
+}
+const RING_IN = 0.5, RING_OUT = 1.0, KNOB = 0.78;
+function drawSelection(c, it) {
+  const cx = it.x + 0.5, cy = it.y + 0.5;
+  c.save();
+  c.strokeStyle = 'rgba(124,240,208,0.9)'; c.lineWidth = px(1.5); c.setLineDash([px(4), px(3)]);
+  roundRect(c, it.x + 0.03, it.y + 0.03, 0.94, 0.94, 0.1); c.stroke(); c.setLineDash([]);
+  if (movable(it) && O.ROT_SYM[it.type] !== 360 || (movable(it) && (it.type === 'laser' || it.type === 'curved'))) {
+    c.beginPath(); c.arc(cx, cy, KNOB, 0, 7); c.strokeStyle = 'rgba(124,240,208,0.28)'; c.lineWidth = px(2); c.stroke();
+    const a = (it.a || 0) * Math.PI / 180;
+    const kx = cx + Math.cos(a) * KNOB, ky = cy + Math.sin(a) * KNOB;
+    c.beginPath(); c.moveTo(cx + Math.cos(a) * 0.46, cy + Math.sin(a) * 0.46); c.lineTo(kx, ky); c.strokeStyle = 'rgba(124,240,208,0.6)'; c.stroke();
+    c.beginPath(); c.arc(kx, ky, Math.max(0.11, px(9)), 0, 7); c.fillStyle = '#7cf0d0'; c.fill();
+    c.beginPath(); c.arc(kx, ky, Math.max(0.05, px(4)), 0, 7); c.fillStyle = '#04140f'; c.fill();
+  }
+  c.restore();
+}
+const rotatable = (it) => movable(it) && !['wall', 'target'].includes(it.type);
+
+/* ================= Tray ================= */
+function trayKeys() {
+  if (S.mode === 'sandbox') return SANDBOX_TRAY;
+  return Object.keys(S.inv);
+}
+function buildTray() {
+  const tray = $('tray'); tray.textContent = '';
+  for (const key of trayKeys()) {
+    const it = itemFromKey(key);
+    const b = document.createElement('button');
+    b.className = 'piece'; b.dataset.key = key;
+    const label = (it.type === 'filter' ? `${it.color} filter` : it.type === 'laser' ? `${it.color}${it.broad ? ' wide' : ''} laser` : it.type === 'target' ? `${it.color} target` : NAMES[it.type]);
+    b.title = label; b.setAttribute('aria-label', label);
+    const cv = document.createElement('canvas'); cv.width = 80; cv.height = 80;
+    const cc = cv.getContext('2d');
+    cc.setTransform(80, 0, 0, 80, 0, 0);
+    const icon = { ...it, x: 0, y: 0, a: it.type === 'laser' ? 0 : it.type === 'mirror' || it.type === 'splitter' ? 45 : it.type === 'prism' ? 0 : it.type === 'block' ? 30 : it.type === 'curved' ? 180 : 0 };
+    drawItem(cc, icon, false, true);
+    b.appendChild(cv);
+    const n = document.createElement('span'); n.className = 'n'; b.appendChild(n);
+    b.addEventListener('pointerdown', (e) => trayDown(e, key, b));
+    b.addEventListener('click', () => { if (trayDragMoved) return; armKey(S.armed === key ? null : key); });
+    tray.appendChild(b);
+  }
+  syncTray();
+}
+function syncTray() {
+  for (const b of $('tray').children) {
+    const left = remaining(b.dataset.key);
+    b.querySelector('.n').textContent = left === Infinity ? '' : '×' + left;
+    b.disabled = left <= 0;
+    b.setAttribute('aria-pressed', S.armed === b.dataset.key ? 'true' : 'false');
+  }
+  $('resetBtn').textContent = S.mode === 'sandbox' ? 'Clear' : 'Reset';
+}
+function armKey(key) {
+  S.armed = key && remaining(key) > 0 ? key : null;
+  syncTray(); dirty = true;
+  if (S.armed) toast('Tap a square on the board to put it there');
+}
+
+/* ================= Selection bar ================= */
+function select(it) { S.selected = it; syncSel(); dirty = true; }
+function syncSel() {
+  const it = S.selected;
+  $('selBar').hidden = !it;
+  $('tip').hidden = !!it;
+  if (!it) { layoutSoon(); return; }
+  const name = it.type === 'filter' ? `${cap(it.color)} filter` : it.type === 'laser' ? `${cap(it.color)} laser` : it.type === 'target' ? `${cap(it.color || 'any')} target` : NAMES[it.type];
+  $('selName').textContent = name + (movable(it) ? '' : ' (fixed)');
+  $('selAbout').textContent = aboutOf(it);
+  const turn = rotatable(it);
+  $('rotL').hidden = $('rotR').hidden = $('selAng').hidden = !turn;
+  $('selAng').textContent = `${((it.a || 0) % 360 + 360) % 360}°`;
+  $('selRemove').hidden = !movable(it);
+  layoutSoon();
+}
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+let layoutTimer = 0;
+function layoutSoon() { cancelAnimationFrame(layoutTimer); layoutTimer = requestAnimationFrame(layout); }
+function rotateSel(steps) {
+  const it = S.selected;
+  if (!it || !rotatable(it)) return;
+  it.a = (((it.a || 0) + steps * STEP) % 360 + 360) % 360;
+  retrace(); syncSel(); tourDid('rotate');
+}
+function removeItem(it) {
+  const i = S.placed.indexOf(it);
+  if (i < 0) return;
+  S.placed.splice(i, 1);
+  if (S.selected === it) select(null);
+  retrace(); syncTray(); settle();
+}
+function holdRepeat(btn, fn) {
+  let timer = 0, startT = 0;
+  const stop = () => { clearTimeout(timer); timer = 0; if (startT) { startT = 0; settle(); } };
+  btn.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); fn(); startT = performance.now();
+    const go = (delay) => { timer = setTimeout(() => { fn(); go(70); }, delay); };
+    go(380);
+  });
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) btn.addEventListener(ev, stop);
+  btn.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); settle(); } });
+}
+holdRepeat($('rotL'), () => rotateSel(-1));
+holdRepeat($('rotR'), () => rotateSel(1));
+$('selRemove').addEventListener('click', () => { if (S.selected) removeItem(S.selected); });
+
+/* ================= Board input ================= */
+let drag = null;          // { kind: 'move' | 'turn', it, ... }
+let dragNew = null;       // a piece being dragged out of the tray
+let trayDragMoved = false;
+function itemAt(x, y) {
+  // Pieces first (the player's, then fixed), then targets, by distance to their centre.
+  let best = null, bd = 0.5;
+  for (const it of all()) {
+    const cx = it.type === 'target' && it.fx !== undefined ? it.fx : it.x + 0.5;
+    const cy = it.type === 'target' && it.fy !== undefined ? it.fy : it.y + 0.5;
+    const d = Math.max(Math.abs(x - cx), Math.abs(y - cy));
+    if (d < bd || (d === bd && movable(it))) { bd = d; best = it; }
+  }
+  return best;
+}
+const inBoard = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
+function onRing(it, x, y) {
+  if (!it || !rotatable(it)) return false;
+  const d = Math.hypot(x - it.x - 0.5, y - it.y - 0.5);
+  const a = (it.a || 0) * Math.PI / 180;
+  const kd = Math.hypot(x - (it.x + 0.5 + Math.cos(a) * KNOB), y - (it.y + 0.5 + Math.sin(a) * KNOB));
+  return kd < Math.max(0.3, px(22)) || (d > RING_IN && d < RING_OUT);
+}
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.button > 0) return;
+  ensureAudio();
+  const [x, y] = toWorld(e.clientX, e.clientY);
+  const sel = S.selected;
+  const hit = itemAt(x, y);
+  const hitCentre = hit && Math.max(Math.abs(x - hit.x - 0.5), Math.abs(y - hit.y - 0.5)) < 0.42;
+  if (sel && onRing(sel, x, y) && !(hitCentre && hit !== sel)) {
+    drag = { kind: 'turn', it: sel, a0: sel.a || 0, ang0: Math.atan2(y - sel.y - 0.5, x - sel.x - 0.5), moved: false };
+  } else if (hit && inBoard(x, y) && Math.floor(x) === D.cellOf(hit) % W && Math.floor(y) === Math.floor(D.cellOf(hit) / W)) {
+    select(hit);
+    if (movable(hit)) drag = { kind: 'move', it: hit, moved: false, sx: e.clientX, sy: e.clientY };
+  } else if (S.armed && inBoard(x, y) && !cellTaken(Math.floor(x), Math.floor(y))) {
+    const it = withId({ ...itemFromKey(S.armed), x: Math.floor(x), y: Math.floor(y) });
+    S.placed.push(it);
+    if (remaining(S.armed) <= 0) S.armed = null;
+    select(it); retrace(); syncTray(); tourDid('place');
+    drag = { kind: 'move', it, moved: true, placed: true, sx: e.clientX, sy: e.clientY };
+  } else {
+    select(null);
+    if (S.armed) armKey(null);
+  }
+  if (drag) canvas.setPointerCapture(e.pointerId);
+});
+canvas.addEventListener('pointermove', (e) => {
+  const [x, y] = toWorld(e.clientX, e.clientY);
+  if (!drag) { canvas.style.cursor = S.selected && onRing(S.selected, x, y) ? 'grab' : itemAt(x, y) && movable(itemAt(x, y)) ? 'move' : S.armed ? 'copy' : 'default'; return; }
+  if (drag.kind === 'turn') {
+    const it = drag.it;
+    const ang = Math.atan2(y - it.y - 0.5, x - it.x - 0.5);
+    let a = drag.a0 + (ang - drag.ang0) * 180 / Math.PI;
+    a = ((Math.round(a / STEP) * STEP) % 360 + 360) % 360;
+    if (a !== it.a) { it.a = a; drag.moved = true; retrace(); syncSel(); }
+    return;
+  }
+  if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) drag.moved = true;
+  if (!drag.moved) return;
+  moveTo(drag.it, x, y);
+});
+function moveTo(it, x, y) {
+  if (!inBoard(x, y)) { it.off = true; dirty = true; return; }
+  it.off = false;
+  const cx = Math.floor(x), cy = Math.floor(y);
+  if ((cx !== it.x || cy !== it.y) && !cellTaken(cx, cy, it)) {
+    it.x = cx; it.y = cy;
+    if (it.type === 'target') { delete it.fx; delete it.fy; }
+    retrace();
+  }
+}
+function endDrag() {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (d.it.off) { d.it.off = false; removeItem(d.it); toast('Put back in the tray'); return; }
+  if (d.kind === 'turn' && d.moved) tourDid('rotate');
+  settle();
+}
+canvas.addEventListener('pointerup', endDrag);
+canvas.addEventListener('pointercancel', endDrag);
+canvas.addEventListener('wheel', (e) => {
+  const [x, y] = toWorld(e.clientX, e.clientY);
+  const it = itemAt(x, y);
+  if (!it || !rotatable(it)) return;
+  e.preventDefault();
+  if (S.selected !== it) select(it);
+  rotateSel(e.deltaY > 0 ? 1 : -1);
+  clearTimeout(wheelSettle); wheelSettle = setTimeout(settle, 300);
+}, { passive: false });
+let wheelSettle = 0;
+
+// Dragging a new piece out of the tray.
+function trayDown(e, key, btn) {
+  if (e.button > 0 || remaining(key) <= 0) return;
+  ensureAudio();
+  trayDragMoved = false;
+  const sx = e.clientX, sy = e.clientY;
+  btn.setPointerCapture(e.pointerId);
+  const move = (ev) => {
+    if (!trayDragMoved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 8) return;
+    const [x, y] = toWorld(ev.clientX, ev.clientY);
+    if (!trayDragMoved) {
+      // A mostly sideways drag inside the tray scrolls it rather than picking the piece up.
+      if (!inBoard(x, y) && Math.abs(ev.clientX - sx) > Math.abs(ev.clientY - sy)) { cleanup(); return; }
+      trayDragMoved = true;
+    }
+    if (!dragNew && inBoard(x, y) && !cellTaken(Math.floor(x), Math.floor(y))) {
+      dragNew = withId({ ...itemFromKey(key), x: Math.floor(x), y: Math.floor(y) });
+      S.placed.push(dragNew); select(dragNew); retrace(); syncTray();
+    } else if (dragNew) moveTo(dragNew, x, y);
+  };
+  const up = () => {
+    cleanup();
+    if (dragNew) {
+      const it = dragNew; dragNew = null;
+      if (it.off) { it.off = false; removeItem(it); }
+      else { tourDid('place'); settle(); }
+      syncTray(); dirty = true;
+    }
+    setTimeout(() => { trayDragMoved = false; }, 0);
+  };
+  const cleanup = () => { btn.removeEventListener('pointermove', move); btn.removeEventListener('pointerup', up); btn.removeEventListener('pointercancel', up); };
+  btn.addEventListener('pointermove', move);
+  btn.addEventListener('pointerup', up);
+  btn.addEventListener('pointercancel', up);
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.target.closest && e.target.closest('input, textarea')) return;
+  if (document.querySelector('.scrim:not([hidden])')) { if (e.key === 'Escape') closePanels(); return; }
+  const it = S.selected;
+  const k = e.key;
+  if (k === 'Escape') { select(null); armKey(null); return; }
+  if ((k === 'q' || k === 'Q' || k === ',') && it) { rotateSel(e.shiftKey ? -6 : -1); settle(); e.preventDefault(); return; }
+  if ((k === 'e' || k === 'E' || k === '.' || k === 'r' || k === 'R') && it) { rotateSel(e.shiftKey ? 6 : 1); settle(); e.preventDefault(); return; }
+  if ((k === 'Delete' || k === 'Backspace') && it && movable(it)) { removeItem(it); e.preventDefault(); return; }
+  if (k.startsWith('Arrow') && it && movable(it)) {
+    // Arrow keys move in screen directions, whichever way the board is turned.
+    const sd = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
+    const [dx, dy] = view.rot ? [sd[1], -sd[0]] : sd;
+    const nx = it.x + dx, ny = it.y + dy;
+    if (inBoard(nx + 0.5, ny + 0.5) && !cellTaken(nx, ny, it)) { it.x = nx; it.y = ny; if (it.type === 'target') { delete it.fx; delete it.fy; } retrace(); settle(); }
+    e.preventDefault(); return;
+  }
+  const n = parseInt(k, 10);
+  if (n >= 1 && n <= 9) { const key = trayKeys()[n - 1]; if (key) armKey(S.armed === key ? null : key); }
+});
+
+$('resetBtn').addEventListener('click', () => {
+  S.placed = []; select(null); S.won = false; S.wonPieces = Infinity; retrace(); syncTray(); saveLast();
+});
+$('anglesBtn').addEventListener('click', () => {
+  settings.angles = !settings.angles; store.set('settings', settings);
+  $('anglesBtn').setAttribute('aria-pressed', settings.angles); dirty = true;
+});
+$('anglesBtn').setAttribute('aria-pressed', settings.angles);
+
+/* ================= Panels ================= */
+function openPanel(id) { closePanels(); $(id).hidden = false; const f = $(id).querySelector('button, [tabindex]'); if (f) f.focus({ preventScroll: true }); }
+function closePanels() { for (const p of document.querySelectorAll('.scrim')) p.hidden = true; }
+for (const p of document.querySelectorAll('.scrim')) {
+  p.addEventListener('click', (e) => { if (e.target === p) closePanels(); });
+  for (const b of p.querySelectorAll('[data-close]')) b.addEventListener('click', closePanels);
+}
+$('levelsBtn').addEventListener('click', () => { renderLevels(); openPanel('levelsPanel'); });
+$('dailyBtn').addEventListener('click', () => { panelDay = S.mode === 'daily' ? S.day : todayKey(); renderDaily(); openPanel('dailyPanel'); });
+$('sandboxBtn').addEventListener('click', () => { closePanels(); startSandbox(); });
+$('learnBtn').addEventListener('click', () => { openPanel('learnPanel'); drawSnell(); });
+$('helpBtn').addEventListener('click', () => { if (S.mode !== 'level') startLevel(S.levelIdx); startTour(); });
+
+function renderLevels() {
+  const list = $('levelList'); list.textContent = '';
+  const best = store.get('levels', {});
+  const nextIdx = LEVELS.findIndex(lv => best[lv.id] === undefined);
+  LEVELS.forEach((lv, i) => {
+    const b = document.createElement('button');
+    b.className = 'lv' + (i === nextIdx ? ' next' : '');
+    const n = best[lv.id];
+    b.innerHTML = `<span class="num">${String(i + 1).padStart(2, '0')}</span><span class="t"></span><span class="c"></span><span class="stars">${n === undefined ? '' : starText(starsFor(n, lv.par))}</span>`;
+    b.querySelector('.t').textContent = lv.title; b.querySelector('.c').textContent = lv.concept;
+    b.addEventListener('click', () => { closePanels(); startLevel(i); });
+    list.appendChild(b);
+  });
+}
+let panelDay = null;
+function renderDaily() {
+  const today = todayKey();
+  const first = DAILY_FIRST < today ? DAILY_FIRST : today;
+  panelDay = panelDay < first ? first : panelDay > today ? today : panelDay;
+  const p = D.dailyPuzzle(panelDay);
+  $('dayLabel').textContent = (panelDay === today ? 'Today · ' : '') + dayLabel(panelDay);
+  $('dayPrev').disabled = panelDay <= first; $('dayNext').disabled = panelDay >= today;
+  $('dayTitle').textContent = p.title;
+  $('dayBlurb').textContent = p.blurb;
+  const h = readHistory()[panelDay];
+  const targets = p.items.filter(i => i.type === 'target').length;
+  const tray = Object.entries(p.inv).map(([k, n]) => `${n > 1 ? n + ' × ' : ''}${k.startsWith('filter:') ? k.slice(7) + ' filter' : NAMES[k].toLowerCase()}`).join(', ');
+  $('dayStatus').innerHTML = `<span>${targets} target${targets === 1 ? '' : 's'}</span><span>tray: ${tray}</span>` + (h ? `<span>solved with <b>${h.pieces}</b> ${starText(starsFor(h.pieces, h.par || 2))}${h.late ? ' (late)' : ''}</span>` : '<span>not solved yet</span>');
+  $('dayShare').hidden = !h;
+  $('dayPlay').textContent = S.mode === 'daily' && S.day === panelDay ? 'Back to it' : h ? 'Play again' : 'Play';
+  $('dayMsg').textContent = '';
+  const st = dailyStats();
+  $('streakStats').innerHTML = `<span>streak <b>${st.streak}</b></span><span>best <b>${st.best}</b></span><span>solved <b>${st.solved}</b></span><span>at par <b>${st.atPar}</b></span>`;
+}
+$('dayPrev').addEventListener('click', () => { panelDay = keyOfNum(dayNum(panelDay) - 1); renderDaily(); });
+$('dayNext').addEventListener('click', () => { panelDay = keyOfNum(dayNum(panelDay) + 1); renderDaily(); });
+$('dayPlay').addEventListener('click', () => { closePanels(); if (!(S.mode === 'daily' && S.day === panelDay)) startDaily(panelDay); });
+$('dayShare').addEventListener('click', () => share(panelDay, $('dayMsg')));
+
+function showWin() {
+  if (!S.won || !S.ev.all) return;
+  if (tourAt >= 0) { toast('All lit!'); chime(5, true); return; }
+  const n = S.placed.length, k = starsFor(n, S.par);
+  $('winStars').textContent = starText(k);
+  $('winMsg').textContent = '';
+  if (S.mode === 'level') {
+    $('winH').textContent = 'All lit!';
+    $('winText').innerHTML = `${n} piece${n === 1 ? '' : 's'}, par ${S.par}. ${k === 3 ? 'As few as it can be done in.' : `It can be done with ${S.par}.`}`;
+    $('winNext').hidden = false;
+    $('winNext').textContent = S.levelIdx < LEVELS.length - 1 ? 'Next level' : 'Try the daily';
+    $('winShare').hidden = true;
+  } else {
+    const { streak } = dailyStats();
+    $('winH').textContent = 'Daily solved!';
+    $('winText').innerHTML = `${n} piece${n === 1 ? '' : 's'}, par ${S.par}.` + (S.day === todayKey() ? ` Streak: <b>${streak}</b> day${streak === 1 ? '' : 's'}.` : ' (A past day: it does not count towards the streak.)');
+    $('winNext').hidden = true;
+    $('winShare').hidden = false;
+  }
+  openPanel('winPanel');
+  $('winStay').focus({ preventScroll: true });
+  chime(5, true);
+}
+$('winStay').addEventListener('click', closePanels);
+$('winNext').addEventListener('click', () => { closePanels(); if (S.levelIdx < LEVELS.length - 1) startLevel(S.levelIdx + 1); else startDaily(todayKey()); });
+$('winShare').addEventListener('click', () => share(S.day, $('winMsg')));
+
+let toastTimer = 0;
+function toast(text) {
+  const t = $('toast'); t.textContent = text; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 1800);
+}
+
+/* ================= Snell's law demo ================= */
+const snell = { dir: 'in', lam: 532 };
+function drawSnell() {
+  const cv = $('snell'), c = cv.getContext('2d');
+  const Wc = cv.width, Hc = cv.height, mx = Wc / 2, my = Hc / 2;
+  const n = O.nOf(O.MATERIALS.crown, snell.lam);
+  const [n1, n2] = snell.dir === 'in' ? [1, n] : [n, 1];
+  const ti = +$('snellAng').value * Math.PI / 180;
+  const st = n1 / n2 * Math.sin(ti);
+  const tir = st > 1;
+  const tt = tir ? 0 : Math.asin(st);
+  const ci = Math.cos(ti), ct = Math.cos(tt);
+  let R = 1;
+  if (!tir) { const rs = (n1 * ci - n2 * ct) / (n1 * ci + n2 * ct), rp = (n1 * ct - n2 * ci) / (n1 * ct + n2 * ci); R = (rs * rs + rp * rp) / 2; }
+  c.clearRect(0, 0, Wc, Hc);
+  // The glass half.
+  c.fillStyle = 'rgba(140,195,255,0.14)';
+  if (snell.dir === 'in') c.fillRect(0, my, Wc, Hc - my); else c.fillRect(0, 0, Wc, my);
+  c.strokeStyle = 'rgba(200,228,255,0.6)'; c.lineWidth = 2; line(c, 0, my, Wc, my);
+  c.setLineDash([6, 6]); c.strokeStyle = 'rgba(255,255,255,0.35)'; line(c, mx, 10, mx, Hc - 10); c.setLineDash([]);
+  c.font = '600 20px system-ui, sans-serif'; c.fillStyle = '#8d93b0';
+  c.fillText(snell.dir === 'in' ? 'air, n = 1' : `glass, n = ${n.toFixed(3)}`, 16, 32);
+  c.fillText(snell.dir === 'in' ? `glass, n = ${n.toFixed(3)}` : 'air, n = 1', 16, Hc - 18);
+  const col = O.lamRGB(snell.lam), L = 260;
+  const ray = (x2, y2, a, w) => { c.strokeStyle = rgba(col, a); c.lineWidth = w; line(c, mx, my, x2, y2); };
+  c.lineCap = 'round';
+  c.strokeStyle = rgba(col, 1); c.lineWidth = 5; line(c, mx - Math.sin(ti) * L, my - Math.cos(ti) * L, mx, my);
+  ray(mx + Math.sin(ti) * L, my - Math.cos(ti) * L, Math.max(0.15, R), 1.5 + 3.5 * R);
+  if (!tir) ray(mx + Math.sin(tt) * L, my + Math.cos(tt) * L, 1 - R * 0.8, 1.5 + 3.5 * (1 - R));
+  const crit = n1 > n2 ? Math.asin(n2 / n1) * 180 / Math.PI : null;
+  $('snellOut').textContent = tir
+    ? `${Math.round(ti * 180 / Math.PI)}° is past the critical angle (${crit.toFixed(1)}°): total internal reflection`
+    : `${Math.round(ti * 180 / Math.PI)}° → ${(tt * 180 / Math.PI).toFixed(1)}°, ${(R * 100).toFixed(1)}% reflected` + (crit ? ` (critical ${crit.toFixed(1)}°)` : '');
+}
+$('snellAng').addEventListener('input', drawSnell);
+for (const [id, key] of [['snellDir', 'dir'], ['snellCol', 'lam']]) {
+  for (const b of $(id).querySelectorAll('button')) b.addEventListener('click', () => {
+    snell[key] = key === 'lam' ? +b.dataset.v : b.dataset.v;
+    for (const o of $(id).querySelectorAll('button')) o.setAttribute('aria-pressed', o === b ? 'true' : 'false');
+    drawSnell();
+  });
+}
+{
+  const t = $('nTable');
+  const rows = [['', 'blue 450 nm', 'green 532 nm', 'red 650 nm', 'critical angle']];
+  for (const m of ['crown', 'flint']) {
+    const ns = [450, 532, 650].map(l => O.nOf(O.MATERIALS[m], l));
+    rows.push([O.MATERIALS[m].name, ...ns.map(v => v.toFixed(4)), (Math.asin(1 / ns[1]) * 180 / Math.PI).toFixed(1) + '°']);
+  }
+  t.innerHTML = rows.map((r, i) => '<tr>' + r.map(v => (i ? '<td>' : '<th>') + v + (i ? '</td>' : '</th>')).join('') + '</tr>').join('');
+}
+
+/* ================= Sound ================= */
+let actx = null, soundOn = store.get('sound', true);
+function ensureAudio() {
+  if (actx || !soundOn) return;
+  try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { actx = null; }
+}
+function chime(n, big) {
+  if (!actx || !soundOn) return;
+  const t = actx.currentTime;
+  const notes = big ? [523.25, 659.25, 783.99, 1046.5] : [659.25 * Math.pow(2, (n - 1) / 12 * 2)];
+  notes.forEach((f, i) => {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t + i * 0.09); g.gain.linearRampToValueAtTime(0.08, t + i * 0.09 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.09 + 0.6);
+    o.connect(g).connect(actx.destination); o.start(t + i * 0.09); o.stop(t + i * 0.09 + 0.65);
+  });
+}
+
+/* ================= A guided first visit =================
+   Short steps over the real board. Two of them wait for the player to do it
+   (place a piece, turn it) and move on by themselves. Runs once (po-tour), and
+   again from the ? button. */
+const TOUR = [
+  { title: 'Welcome to Pinball Optics', text: 'Bend a laser onto its targets with mirrors, lenses and prisms. Every ray is worked out with real optics. This takes a minute; skip it whenever you like.' },
+  { title: 'Place a piece', text: 'Drag the mirror from the tray onto the beam. (Or tap it, then tap a square.)', wait: 'place', target: () => '#tray' },
+  { title: 'Turn it', text: 'Drag the round handle beside the piece, or use the arrow buttons. Pieces turn in 7.5° steps. Turn it until the beam hits the target.', wait: 'rotate', target: () => '#selBar' },
+  { title: 'Light every target', text: 'A lit target glows. Light them all to finish; the fewer pieces you use, the more stars. Drag a piece off the board to put it back.', target: () => '#hud' },
+  { title: 'Levels, daily, sandbox', text: 'Sixteen levels teach one idea each. The daily puzzle is new every day and keeps a streak. Sandbox is yours to play in.', target: () => '#nav' },
+  { title: 'Why does it do that?', text: 'How light bends explains reflection, refraction, total internal reflection and the rest, with a Snell’s law demo. Angles shows the normals right on the board.', target: () => '#learnBtn' },
+];
+let tourAt = -1;
+function startTour() { closePanels(); tourAt = 0; showTourStep(); }
+function endTour() { tourAt = -1; $('tour').hidden = true; $('tourRing').hidden = true; store.set('tour', 'seen'); }
+function showTourStep() {
+  const step = TOUR[tourAt];
+  if (!step) { endTour(); return; }
+  $('tour').hidden = false;
+  $('tourTitle').textContent = step.title; $('tourText').textContent = step.text;
+  $('tourStep').textContent = `${tourAt + 1} of ${TOUR.length}`;
+  $('tourNext').textContent = tourAt === TOUR.length - 1 ? 'Done' : step.wait ? 'Skip step' : 'Next';
+  placeTourRing(step);
+}
+function placeTourRing(step) {
+  const ring = $('tourRing');
+  const el = step && step.target ? document.querySelector(step.target()) : null;
+  const r = el && !el.hidden && el.getBoundingClientRect();
+  if (!r || !r.width) { ring.hidden = true; $('tour').style.top = $('tour').style.bottom = ''; return; }
+  ring.hidden = false;
+  Object.assign(ring.style, { left: `${r.left - 5}px`, top: `${r.top - 5}px`, width: `${r.width + 10}px`, height: `${r.height + 10}px` });
+  // Keep the card clear of what it points at.
+  const tour = $('tour');
+  if (r.top > VH * 0.55) { tour.style.top = 'auto'; tour.style.bottom = `${VH - r.top + 16}px`; }
+  else { tour.style.bottom = 'auto'; tour.style.top = `${Math.min(VH - 200, r.bottom + 16)}px`; }
+}
+function tourDid(what) {
+  if (tourAt < 0 || TOUR[tourAt].wait !== what) return;
+  tourAt++;
+  setTimeout(showTourStep, 450);
+}
+$('tourNext').addEventListener('click', () => { tourAt++; showTourStep(); });
+$('tourSkip').addEventListener('click', endTour);
+
+/* ================= Main loop ================= */
+let lastSel = null;
+function frame() {
+  const animating = settings.pulses || flashes.length;
+  if (dirty || animating) { draw(); dirty = false; }
+  if (tourAt >= 0 && TOUR[tourAt].target && S.selected !== lastSel) { lastSel = S.selected; placeTourRing(TOUR[tourAt]); }
+  requestAnimationFrame(frame);
+}
+
+/* ================= App install / offline ================= */
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+/* ================= Boot ================= */
+window.addEventListener('resize', layout);
+// On thievery.co.uk the site bar can change size (fonts loading, the phone tab bar): measure again.
+if (window.ResizeObserver) { const ro = new ResizeObserver(layoutSoon); ro.observe($('dock')); ro.observe($('brief')); const bar = document.querySelector('.site-bar'); if (bar) ro.observe(bar); }
+// ?daily opens today's puzzle (the link a shared result carries, with its date: ?daily=2026-12-02);
+// ?level=5 opens a level; ?sandbox the sandbox. Otherwise: where you were last time.
+const params = new URLSearchParams(location.search);
+const last = store.get('last', null);
+const askedDay = params.get('daily');
+if (params.has('daily')) {
+  const today = todayKey();
+  startDaily(/^\d{4}-\d{2}-\d{2}$/.test(askedDay || '') && askedDay >= DAILY_FIRST && askedDay <= today ? askedDay : today);
+} else if (params.has('level')) startLevel((parseInt(params.get('level'), 10) || 1) - 1);
+else if (params.has('sandbox')) startSandbox();
+else if (last && last.mode === 'daily' && last.day) startDaily(last.day <= todayKey() ? last.day : todayKey());
+else if (last && last.mode === 'sandbox') startSandbox();
+else startLevel(last && Number.isInteger(last.level) ? last.level : 0);
+if (!store.get('tour', null) && S.mode === 'level' && S.levelIdx === 0 && !params.has('level')) startTour();
+// On a phone the brief shows two lines; tap it to read the rest.
+$('brief').addEventListener('click', () => { $('brief').classList.toggle('short'); layoutSoon(); });
+window.addEventListener('load', layout);
+requestAnimationFrame(frame);
+window.__po = { S, retrace, settle, startLevel, startDaily, startSandbox, dailyStats, shareText, view, toWorld, toScreen, layout, LEVELS };
+})();
+</script>
+</body>
+</html>

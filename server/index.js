@@ -32,7 +32,7 @@ import * as Mindmaps from './mindmaps.js';
 import * as Missions from './missions.js';
 import * as Stats from './stats.js';
 import { currentUser } from './plumbing.js';
-import { readView, withBar } from './views.js';
+import { readView, withBar, TOYS } from './views.js';
 import { shuffle, DEAL_SPLITS, SEAT_COUNTS, MIN_SEATS, MAX_SEATS, MAX_PER_SEAT, usesPowerUps } from './deal.js';
 import * as PowerUps from './powerups.js';
 
@@ -92,6 +92,19 @@ const UNIVERSE_HEAD = [
   '<meta property="og:url" content="https://thievery.co.uk/pocket-universe/" />',
   '<meta name="twitter:card" content="summary" />',
 ].join(' ');
+
+// And for each of the science toys (TOYS, in views.js), the same tags.
+function toyHead(t) {
+  return [
+    `<link rel="canonical" href="https://thievery.co.uk/${t.slug}/" />`,
+    '<meta property="og:site_name" content="Thievery" />',
+    '<meta property="og:type" content="website" />',
+    `<meta property="og:title" content="${t.name} · Thievery" />`,
+    `<meta property="og:description" content="${t.description.replace(/"/g, '&quot;')}" />`,
+    `<meta property="og:url" content="https://thievery.co.uk/${t.slug}/" />`,
+    '<meta name="twitter:card" content="summary" />',
+  ].join(' ');
+}
 
 // What an address nobody recognises is answered with. A page with the bar's
 // way home on it, rather than two words of plain text.
@@ -218,6 +231,21 @@ function serve(req, res) {
       res.end(withBar(html, 'universe', { main: 'sky', head: UNIVERSE_HEAD, title: 'Pocket Universe · Thievery', tokens: true }));
     });
     return;
+  }
+  // The science toys (TOYS, in views.js) are the same arrangement again.
+  for (const t of TOYS) {
+    if (file === `/${t.slug}`) {
+      res.writeHead(301, { Location: `/${t.slug}/${url.search}`, 'Cache-Control': 'no-store' });
+      return res.end();
+    }
+    if (file === `/${t.slug}/` || file === `/${t.slug}/index.html`) {
+      fs.readFile(path.join(PUBLIC_DIR, t.slug, 'index.html'), 'utf8', (err, html) => {
+        if (err) return notFound(res);
+        res.writeHead(200, { 'Content-Type': MIME['.html'], 'Cache-Control': 'no-cache', ...SAFE_HEADERS });
+        res.end(withBar(html, t.id, { main: t.main, head: toyHead(t), title: `${t.name} · Thievery`, tokens: true }));
+      });
+      return;
+    }
   }
   const abs = path.normalize(path.join(PUBLIC_DIR, file));
   if (!abs.startsWith(PUBLIC_DIR)) {

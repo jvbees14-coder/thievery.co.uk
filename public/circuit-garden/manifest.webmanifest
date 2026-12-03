@@ -1,0 +1,17 @@
+{
+  "name": "Circuit Garden",
+  "short_name": "Circuit Garden",
+  "description": "A circuit puzzle with a real solver: wire batteries, resistors, switches and capacitors so the right lights glow at the right brightness.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b1510",
+  "theme_color": "#0b1510",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

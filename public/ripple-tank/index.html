@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ripple Tank</title>
+<meta name="description" content="A wave sandbox: a tank of water simulated with the real wave equation. Make interference, diffraction through slits, the Doppler effect and beats, and solve a daily wave puzzle.">
+<meta name="theme-color" content="#04121c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+/* Layout: the tank fills the space between a slim top bar and the control dock.
+   Every custom property carries the rt- prefix so a host page's tokens never collide. */
+:root {
+  --rt-bg: #04121c;
+  --rt-panel: rgba(7, 24, 36, 0.86);
+  --rt-panel-solid: #0a1d2b;
+  --rt-line: rgba(140, 205, 235, 0.17);
+  --rt-ink: #e4f2f7;
+  --rt-dim: #8eaab8;
+  --rt-accent: #5fe0d0;
+  --rt-accent-ink: #032420;
+  --rt-warm: #ffb35c;
+  --rt-focus: #9fd8ff;
+  --rt-good: #7fe0a8;
+  --rt-bad: #ff8a7a;
+  --rt-display: 'Segoe UI Variable Display', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --rt-body: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --rt-mono: ui-monospace, 'Cascadia Mono', Consolas, Menlo, monospace;
+  --rt-top: 0px;     /* height of a host site's bar, measured by app.js */
+  --rt-bottom: 0px;  /* height of a host site's phone tab bar */
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+#play [hidden]:not(.toast) { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body {
+  background: var(--rt-bg); color: var(--rt-ink);
+  font: 14px/1.4 var(--rt-body);
+  -webkit-tap-highlight-color: transparent;
+  user-select: none; -webkit-user-select: none;
+}
+#gl, #overlay { position: fixed; left: 0; right: 0; top: var(--rt-top); bottom: var(--rt-bottom); width: 100%; height: calc(100% - var(--rt-top) - var(--rt-bottom)); display: block; }
+#play:focus { outline: none; }
+#overlay { touch-action: none; cursor: crosshair; }
+#overlay.grab { cursor: grab; }
+
+.top {
+  position: fixed; left: 0; right: 0; top: var(--rt-top); z-index: 5;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: calc(8px + max(0px, env(safe-area-inset-top, 0px) - var(--rt-top))) max(12px, env(safe-area-inset-right, 0px)) 8px max(12px, env(safe-area-inset-left, 0px));
+  pointer-events: none;
+}
+.top > * { pointer-events: auto; }
+.brand { display: flex; align-items: center; gap: 8px; margin-right: auto; }
+.brand svg { width: 26px; height: 26px; flex: none; }
+.brand h1 { margin: 0; font: 700 17px/1 var(--rt-display); letter-spacing: 0.01em; }
+.stats { display: flex; gap: 0; margin: 0; background: var(--rt-panel); border: 1px solid var(--rt-line); border-radius: 10px; padding: 4px 2px; }
+.stats div { padding: 0 10px; }
+.stats div + div { border-left: 1px solid var(--rt-line); }
+.stats dt { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--rt-dim); }
+.stats dd { margin: 0; font: 600 13px/1.3 var(--rt-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.top-btns { display: flex; gap: 6px; }
+
+.btn {
+  appearance: none; border: 1px solid transparent; border-radius: 9px;
+  background: rgba(140, 205, 235, 0.08); color: var(--rt-ink);
+  font: 600 12.5px/1 var(--rt-body); padding: 8px 11px; min-height: 34px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  cursor: pointer; white-space: nowrap; transition: background .15s, color .15s;
+}
+.btn:hover { background: rgba(140, 205, 235, 0.16); }
+.btn:focus-visible { outline: 2px solid var(--rt-focus); outline-offset: 1px; }
+.btn[aria-pressed="true"] { background: var(--rt-accent); color: var(--rt-accent-ink); }
+.btn.outline { border-color: var(--rt-line); background: var(--rt-panel-solid); }
+.btn.primary { background: var(--rt-accent); color: var(--rt-accent-ink); }
+.btn.warm { background: var(--rt-warm); color: #241404; }
+.btn:disabled { opacity: 0.38; cursor: not-allowed; }
+.btn svg { width: 16px; height: 16px; flex: none; }
+.btn .short { display: none; }
+
+.dock {
+  position: fixed; left: 0; right: 0; bottom: var(--rt-bottom); z-index: 5;
+  display: flex; justify-content: center; pointer-events: none;
+  padding: 8px max(10px, env(safe-area-inset-right, 0px)) calc(10px + max(0px, env(safe-area-inset-bottom, 0px) - var(--rt-bottom))) max(10px, env(safe-area-inset-left, 0px));
+}
+.dock-inner {
+  pointer-events: auto; max-width: 100%;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 10px; align-items: center;
+  background: var(--rt-panel); border: 1px solid var(--rt-line); border-radius: 14px; padding: 7px 8px;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.group { display: flex; gap: 4px; align-items: center; }
+.group + .group { border-left: 1px solid var(--rt-line); padding-left: 10px; }
+.tool { flex-direction: column; gap: 3px; min-width: 52px; padding: 6px 6px 5px; font-size: 11px; font-weight: 600; }
+.tool svg { width: 18px; height: 18px; }
+.seg { display: inline-flex; border: 1px solid var(--rt-line); border-radius: 9px; overflow: hidden; }
+.seg .btn { border-radius: 0; background: transparent; }
+.seg .btn[aria-pressed="true"] { background: var(--rt-accent); color: var(--rt-accent-ink); }
+
+/* Floating cards */
+.card {
+  position: fixed; z-index: 6; width: 272px;
+  background: var(--rt-panel); border: 1px solid var(--rt-line); border-radius: 12px;
+  padding: 11px 13px 12px; display: grid; gap: 9px;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.card header { display: flex; align-items: center; gap: 8px; }
+.card h2 { margin: 0; flex: 1; font: 600 13.5px/1.2 var(--rt-display); display: flex; align-items: center; gap: 6px; }
+.card .x { min-height: 28px; padding: 4px 8px; }
+.field { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; align-items: center; }
+.field label { font-size: 12px; color: var(--rt-dim); }
+.field output { font: 12.5px var(--rt-mono); font-variant-numeric: tabular-nums; text-align: right; }
+.field input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--rt-accent); margin: 0; height: 22px; }
+.field.locked label::after { content: ' · fixed'; color: var(--rt-dim); opacity: .8; }
+.note { font-size: 12px; color: var(--rt-dim); margin: 0; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+#inspector { left: max(12px, env(safe-area-inset-left, 0px)); top: calc(70px + var(--rt-top)); }
+#earCard { right: max(12px, env(safe-area-inset-right, 0px)); top: calc(70px + var(--rt-top)); width: 230px; }
+#earScope { width: 100%; height: 56px; display: block; border-radius: 8px; background: rgba(0, 0, 0, 0.35); }
+
+.banner {
+  position: fixed; z-index: 6; left: 50%; transform: translateX(-50%); top: calc(64px + var(--rt-top));
+  width: min(520px, calc(100% - 24px));
+  background: var(--rt-panel); border: 1px solid var(--rt-line); border-radius: 12px; padding: 10px 13px;
+  display: grid; gap: 6px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.banner h2 { margin: 0; font: 650 14px/1.2 var(--rt-display); display: flex; gap: 8px; align-items: baseline; }
+.banner h2 span { font: 500 12px var(--rt-mono); color: var(--rt-dim); }
+.banner p { margin: 0; font-size: 12.5px; color: var(--rt-dim); }
+.banner .meta { display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: center; font: 12px var(--rt-mono); font-variant-numeric: tabular-nums; }
+.banner .meta b { color: var(--rt-ink); font-weight: 600; }
+.meter { flex: 1; min-width: 120px; height: 8px; border-radius: 5px; background: rgba(255, 255, 255, 0.08); position: relative; overflow: hidden; }
+.meter i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--rt-warm); border-radius: 5px; transition: width .25s, background .25s; }
+.meter i.ok { background: var(--rt-good); }
+.meter s { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--rt-ink); opacity: .7; }
+.banner .result { font: 600 13px var(--rt-body); min-height: 1.3em; }
+.banner .result.win { color: var(--rt-good); }
+.banner .result.lose { color: var(--rt-bad); }
+.banner .min { display: none; }
+.banner.collapsed p, .banner.collapsed .goalrow { display: none; }
+
+.toast {
+  position: fixed; z-index: 9; left: 50%; transform: translateX(-50%); bottom: calc(130px + var(--rt-bottom));
+  background: var(--rt-panel-solid); border: 1px solid var(--rt-line); border-radius: 10px;
+  padding: 8px 12px; font-size: 13px; max-width: calc(100% - 32px); text-align: center;
+  transition: opacity .3s; pointer-events: none;
+}
+.toast[hidden] { display: block; opacity: 0; }
+
+dialog.panel {
+  width: min(640px, calc(100% - 24px)); max-height: min(86vh, 860px); padding: 0;
+  background: var(--rt-panel-solid); color: var(--rt-ink); border: 1px solid var(--rt-line); border-radius: 16px;
+  overflow: hidden;
+}
+dialog.panel::backdrop { background: rgba(1, 8, 14, 0.6); }
+.panel-in { display: grid; gap: 14px; padding: 16px 18px 18px; max-height: min(86vh, 860px); overflow-y: auto; user-select: text; -webkit-user-select: text; }
+.panel header { display: flex; align-items: center; gap: 10px; position: sticky; top: -16px; background: var(--rt-panel-solid); padding: 4px 0; z-index: 1; }
+.panel h2 { margin: 0; flex: 1; font: 700 17px/1.2 var(--rt-display); }
+.panel h3 { margin: 0 0 4px; font: 650 14px/1.25 var(--rt-display); }
+.panel p { margin: 0; color: var(--rt-dim); font-size: 13.5px; line-height: 1.5; max-width: 62ch; }
+.panel p b, .panel p em { color: var(--rt-ink); }
+.panel .eq { font: 13px var(--rt-mono); color: var(--rt-ink); background: rgba(0,0,0,.25); border-radius: 8px; padding: 6px 10px; display: inline-block; }
+.learn section { display: grid; gap: 6px; padding-top: 12px; border-top: 1px solid var(--rt-line); }
+.scenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.scene { text-align: left; display: grid; gap: 3px; padding: 10px 12px; border: 1px solid var(--rt-line); border-radius: 10px; background: rgba(140, 205, 235, 0.05); color: var(--rt-ink); cursor: pointer; font: inherit; }
+.scene:hover { background: rgba(140, 205, 235, 0.12); }
+.scene:focus-visible { outline: 2px solid var(--rt-focus); }
+.scene b { font: 650 13.5px var(--rt-display); }
+.scene span { font-size: 12px; color: var(--rt-dim); }
+.daily-today { display: grid; gap: 8px; border: 1px solid var(--rt-line); border-radius: 12px; padding: 12px 14px; }
+.daily-stats { display: flex; flex-wrap: wrap; gap: 4px 16px; font: 12.5px var(--rt-mono); color: var(--rt-dim); font-variant-numeric: tabular-nums; }
+.daily-stats b { color: var(--rt-ink); }
+.archive { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.archive li { display: flex; align-items: center; gap: 10px; border: 1px solid var(--rt-line); border-radius: 9px; padding: 6px 10px; font-size: 13px; }
+.archive li span { flex: 1; color: var(--rt-dim); }
+.archive li .done { color: var(--rt-good); font: 600 11.5px var(--rt-mono); }
+
+.tour {
+  position: fixed; z-index: 10; left: 50%; transform: translateX(-50%); top: calc(120px + var(--rt-top));
+  width: min(380px, calc(100% - 24px));
+  background: var(--rt-panel-solid); border: 1px solid var(--rt-focus); border-radius: 14px; padding: 14px 16px;
+  display: grid; gap: 8px; box-shadow: 0 10px 40px rgba(0, 0, 0, .5);
+}
+.tour h2 { margin: 0; font: 700 15px/1.25 var(--rt-display); }
+.tour p { margin: 0; font-size: 13.5px; }
+.tour .row { justify-content: flex-end; }
+.tour .step { margin-right: auto; font: 12px var(--rt-mono); color: var(--rt-dim); }
+.tour-ring { position: fixed; z-index: 9; pointer-events: none; border: 2px solid var(--rt-focus); border-radius: 12px; box-shadow: 0 0 0 4px rgba(159, 216, 255, .25); transition: all .25s; }
+.fatal { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; z-index: 20; background: var(--rt-bg); }
+.fatal p { max-width: 42ch; color: var(--rt-dim); }
+
+@media (max-width: 720px) {
+  .stats { display: none; }
+  .brand h1 { font-size: 16px; }
+  .top-btns .btn { padding: 7px 9px; }
+  .dock { padding-left: 6px; padding-right: 6px; }
+  .dock-inner { display: grid; grid-template-columns: 1fr; gap: 6px; padding: 6px; width: 100%; }
+  .group { overflow-x: auto; scrollbar-width: none; justify-content: flex-start; }
+  .group > * { flex: none; }
+  .top { flex-wrap: nowrap; gap: 8px; }
+  .brand { min-width: 0; }
+  .brand h1 { white-space: nowrap; }
+  .btn .long { display: none; }
+  .btn .short { display: inline; }
+  .group::-webkit-scrollbar { display: none; }
+  .group + .group { border-left: 0; padding-left: 0; border-top: 1px solid var(--rt-line); padding-top: 6px; }
+  .tool { min-width: 50px; }
+  #inspector { left: 8px; right: 8px; width: auto; top: auto; bottom: calc(var(--rt-dock-h, 140px) + var(--rt-bottom)); max-height: 46vh; overflow-y: auto; }
+  #earCard { right: 8px; top: calc(58px + var(--rt-top)); width: 180px; padding: 8px 10px; gap: 6px; }
+  #earCard .note { display: none; }
+  .banner { top: calc(54px + var(--rt-top)); padding: 8px 11px; gap: 5px; }
+  .banner .row .btn { padding: 6px 9px; min-height: 30px; }
+  .toast { bottom: calc(var(--rt-dock-h, 140px) + 12px + var(--rt-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main id="play" tabindex="-1">
+<canvas id="gl" aria-hidden="true"></canvas>
+<canvas id="overlay" aria-label="Ripple tank. Tap to add what the selected tool makes."></canvas>
+
+<header class="top" id="top">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="8" fill="#0a2a3c"/>
+      <circle cx="16" cy="16" r="3" fill="#ffb35c"/>
+      <circle cx="16" cy="16" r="7.5" fill="none" stroke="#5fe0d0" stroke-width="1.6"/>
+      <circle cx="16" cy="16" r="12" fill="none" stroke="#5fe0d0" stroke-opacity=".5" stroke-width="1.4"/>
+    </svg>
+    <h1>Ripple Tank</h1>
+  </div>
+  <dl class="stats">
+    <div><dt>Time</dt><dd id="stTime">0.0 s</dd></div>
+    <div><dt>Wave speed</dt><dd>25 cm/s</dd></div>
+    <div><dt>Selected λ</dt><dd id="stLambda">–</dd></div>
+  </dl>
+  <div class="top-btns">
+    <button class="btn outline" id="dailyBtn">Daily</button>
+    <button class="btn outline" id="scenesBtn">Scenes</button>
+    <button class="btn outline" id="learnBtn"><span class="long">How waves work</span><span class="short">Learn</span></button>
+  </div>
+</header>
+
+<section class="banner" id="banner" hidden aria-live="polite">
+  <h2><b id="pzTitle"></b><span id="pzDay"></span></h2>
+  <p id="pzGoal"></p>
+  <div class="meta">
+    <span>Moves <b id="pzMoves">0 / 0</b></span>
+    <span id="pzMeterLabel"></span>
+    <div class="meter" id="pzMeter"><i></i><s></s></div>
+  </div>
+  <div class="result" id="pzResult"></div>
+  <div class="row">
+    <button class="btn primary" id="pzShare" hidden>Share</button>
+    <button class="btn outline" id="pzReset">Start over</button>
+    <button class="btn outline" id="pzHide">Hide text</button>
+    <button class="btn outline" id="pzLeave">Leave</button>
+  </div>
+</section>
+
+<section class="card" id="inspector" hidden aria-live="polite">
+  <header><h2 id="insTitle"></h2><button class="btn outline x" id="insClose" aria-label="Close">Close</button></header>
+  <div id="insBody" style="display:grid;gap:9px"></div>
+</section>
+
+<section class="card" id="earCard" hidden>
+  <header><h2>Ear</h2><button class="btn outline x" id="earSoundBtn" aria-pressed="false">Sound off</button></header>
+  <canvas id="earScope" width="460" height="112"></canvas>
+  <div class="field"><label>Hearing</label><output id="earInfo">–</output></div>
+  <p class="note">The ear listens to the water where it sits and plays it 32 times higher, so you hear real loudness, beats and Doppler shifts.</p>
+</section>
+
+<nav class="dock" id="dock" aria-label="Controls">
+  <div class="dock-inner">
+    <div class="group" id="tools" role="toolbar" aria-label="Tools">
+      <button class="btn tool" data-tool="move" title="Move and select (M)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l14 8-6 2-3 6z"/></svg>Select</button>
+      <button class="btn tool" data-tool="source" title="Point source (S)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2.5" fill="currentColor"/><circle cx="12" cy="12" r="6.5" opacity=".7"/><circle cx="12" cy="12" r="10" opacity=".4"/></svg>Source</button>
+      <button class="btn tool" data-tool="line" title="Plane waves (P)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 3v18"/><path d="M11 3v18" opacity=".6"/><path d="M17 3v18" opacity=".35"/></svg>Plane</button>
+      <button class="btn tool" data-tool="moving" title="Moving source: drag to aim (D)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="15" cy="12" r="2.5" fill="currentColor"/><path d="M13 7a6 6 0 0 0 0 10" opacity=".7"/><path d="M8 4a10 10 0 0 0 0 16" opacity=".4"/><path d="M19 12h3"/></svg>Moving</button>
+      <button class="btn tool" data-tool="wall" title="Wall: drag to draw (W)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M4 19L20 5"/></svg>Wall</button>
+      <button class="btn tool" data-tool="slits" title="Slits: tap to place a barrier (L)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="butt"><path d="M12 2v5M12 10v4M12 17v5"/></svg>Slits</button>
+      <button class="btn tool" data-tool="shallow" title="Shallows: drag out a patch (H)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="12" rx="9" ry="6" fill="currentColor" fill-opacity=".25"/></svg>Shallow</button>
+      <button class="btn tool" data-tool="ear" title="Ear: hear the water (E)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 10a5 5 0 0 1 10 0c0 3-3 4-3 7a3 3 0 0 1-5 2"/><path d="M10 10a2 2 0 0 1 4 0"/></svg>Ear</button>
+      <button class="btn tool" data-tool="erase" title="Erase: tap something to remove it (X)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3l5 5-11 11H5v-5z"/><path d="M5 21h15"/></svg>Erase</button>
+    </div>
+    <div class="group" id="actions">
+      <button class="btn" id="playBtn" title="Pause or play (Space)" aria-pressed="false">Pause</button>
+      <button class="btn" id="slowBtn" title="Quarter speed" aria-pressed="false">Slow</button>
+      <div class="seg" role="group" aria-label="View">
+        <button class="btn" id="viewHeight" aria-pressed="true" title="Colour by height (V)">Height</button>
+        <button class="btn" id="viewInt" aria-pressed="false" title="Colour by time-averaged intensity (V)">Intensity</button>
+      </div>
+      <button class="btn" id="soundBtn" aria-pressed="false" title="Hear the water at the ear">Sound</button>
+      <button class="btn" id="calmBtn" title="Calm the water (keep everything in it)">Calm</button>
+      <button class="btn" id="clearBtn" title="Empty the tank">Clear</button>
+      <button class="btn" id="tourBtn" title="A short tour">Tour</button>
+    </div>
+  </div>
+</nav>
+
+<div class="toast" id="toast" hidden role="status"></div>
+
+<dialog class="panel" id="scenesPanel" aria-labelledby="scenesTitle">
+  <div class="panel-in">
+    <header><h2 id="scenesTitle">Scenes</h2><button class="btn outline" data-close>Close</button></header>
+    <p>Classic ripple-tank set-ups, ready to poke at. Everything in them can be moved, tuned or deleted.</p>
+    <div class="scenes" id="scenesList"></div>
+  </div>
+</dialog>
+
+<dialog class="panel" id="dailyPanel" aria-labelledby="dailyTitle">
+  <div class="panel-in">
+    <header><h2 id="dailyTitle">Daily puzzle</h2><button class="btn outline" data-close>Close</button></header>
+    <div class="daily-today" id="dailyToday"></div>
+    <div class="daily-stats" id="dailyStats"></div>
+    <div>
+      <h3>Catch up</h3>
+      <p style="margin-bottom:8px">Past puzzles from this week. They count towards your total but not your streak.</p>
+      <ul class="archive" id="dailyArchive"></ul>
+    </div>
+  </div>
+</dialog>
+
+<dialog class="panel learn" id="learnPanel" aria-labelledby="learnTitle">
+  <div class="panel-in">
+    <header><h2 id="learnTitle">How waves work</h2><button class="btn outline" data-close>Close</button></header>
+    <p>A ripple tank is a shallow tray of water lit from above: the bumps on the surface focus the light, so you can watch waves on the floor beneath. This one is a simulation, but it obeys the same equation as the real thing.</p>
+    <section>
+      <h3>1. A wave moves a pattern, not the water</h3>
+      <p>Each bit of surface just bobs up and down; it is the <b>shape</b> that travels. How fast it travels (the wave speed <em>c</em>), how often each point bobs (the frequency <em>f</em>) and the distance from crest to crest (the wavelength <em>λ</em>) are tied together:</p>
+      <p><span class="eq">c = f λ</span> &nbsp;Here c = 25 cm/s, so a 10 Hz source makes waves 2.5 cm apart.</p>
+      <div class="row"><button class="btn outline" data-scene="ripples">Try it: Ripples</button></div>
+    </section>
+    <section>
+      <h3>2. Waves add up: interference</h3>
+      <p>Where two waves meet, their heights simply add. Crest on crest makes a bigger crest; crest on trough cancels. With two sources in step, the water stays still wherever the distances to the two sources differ by half a wavelength (or 1½, 2½…), which draws calm lines fanning out between bright ones.</p>
+      <div class="row"><button class="btn outline" data-scene="two">Try it: Two sources</button></div>
+    </section>
+    <section>
+      <h3>3. Waves bend round corners: diffraction</h3>
+      <p>Squeeze a wave through a gap about as wide as its wavelength and it spreads out on the far side as if the gap were a new source. Two narrow slits make two such sources, and their interference gives bright fringes where</p>
+      <p><span class="eq">d sin θ = m λ</span> &nbsp;(d is the slit spacing, m = 0, 1, 2…)</p>
+      <p>This is the experiment Thomas Young did with light in 1801, which showed light is a wave. Switch to the <b>Intensity</b> view to see the fringes as steady stripes.</p>
+      <div class="row"><button class="btn outline" data-scene="double">Try it: Double slit</button><button class="btn outline" data-scene="single">Single slit</button><button class="btn outline" data-scene="harbour">Harbour wall</button></div>
+    </section>
+    <section>
+      <h3>4. Bouncing and bending: reflection and refraction</h3>
+      <p>A hard wall reflects a wave like a mirror, so a curved wall can gather waves to a focus. In shallow water waves travel more slowly (roughly <span class="eq">c = √(g h)</span> for depth h), so a wave crossing into shallows turns, the way light bends entering glass. A lens-shaped shallow patch focuses waves just as a glass lens focuses light.</p>
+      <div class="row"><button class="btn outline" data-scene="mirror">Try it: Curved mirror</button><button class="btn outline" data-scene="lens">Shallow lens</button></div>
+    </section>
+    <section>
+      <h3>5. Moving sources: Doppler and shock waves</h3>
+      <p>A source moving through the water crowds its own waves in front and spreads them out behind, so someone ahead hears a higher pitch and someone behind a lower one: <span class="eq">f′ = f / (1 − v/c)</span>. Move faster than the waves and they pile up into a V-shaped shock (a boat's wake, a sonic boom) with half-angle <span class="eq">sin α = c / v</span>.</p>
+      <div class="row"><button class="btn outline" data-scene="doppler">Try it: Doppler</button><button class="btn outline" data-scene="mach">Faster than the waves</button></div>
+    </section>
+    <section>
+      <h3>6. Two notes close together: beats</h3>
+      <p>Two sources a little out of tune slide in and out of step. Where you listen, the waves add, then cancel, then add again, so the loudness throbs <span class="eq">|f₁ − f₂|</span> times a second. Musicians tune by listening for the beats to slow down and stop. Turn on <b>Sound</b> and drag the ear around.</p>
+      <div class="row"><button class="btn outline" data-scene="beats">Try it: Beats</button></div>
+    </section>
+    <section>
+      <h3>How this tank is worked out</h3>
+      <p>The surface is a grid of 480 × 320 heights, each cell 0.75 mm across. Every 1.5 ms of tank time each height is updated from its neighbours using the wave equation <span class="eq">∂²u/∂t² = c² ∇²u − γ ∂u/∂t</span>, about 670 updates a second, on your graphics chip. A gentle damping γ stands in for friction, and the edges are a thick sponge that soaks waves up rather than reflecting them, as if the water went on forever. Walls reflect the way real walls do (the surface meets them level), and the Intensity view is the square of the height averaged over about a quarter of a second.</p>
+      <p>One honest simplification: real ripples are slightly <em>dispersive</em> (short ones travel a little faster than long ones, because of surface tension). This tank uses a single wave speed, which is exactly right for sound and for waves in shallow water, and close for ripples.</p>
+    </section>
+  </div>
+</dialog>
+
+<div class="tour-ring" id="tourRing" hidden></div>
+<section class="tour" id="tour" role="dialog" aria-labelledby="tourTitle" aria-live="polite" hidden>
+  <h2 id="tourTitle"></h2>
+  <p id="tourText"></p>
+  <div class="row"><span class="step" id="tourStep"></span><button class="btn outline" id="tourSkip">Skip tour</button><button class="btn primary" id="tourNext">Next</button></div>
+</section>
+
+</main>
+
+<script src="sim.js"></script>
+<script src="daily.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

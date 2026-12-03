@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Circuit Garden</title>
+<meta name="description" content="Wire batteries, resistors, switches and capacitors so the right lights glow at the right brightness. A circuit puzzle with a real circuit solver, plus a daily puzzle and a sandbox.">
+<meta name="theme-color" content="#0b1510">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+  :root {
+    --cg-bg: #0b1510;
+    --cg-bg2: #0f1c15;
+    --cg-panel: #132119;
+    --cg-panel2: #1a2c21;
+    --cg-line: #2a4334;
+    --cg-text: #e9f4ec;
+    --cg-dim: #9db8a6;
+    --cg-faint: #6d8a77;
+    --cg-leaf: #8ef0a5;
+    --cg-leaf-ink: #0b2615;
+    --cg-copper: #e2a75b;
+    --cg-gold: #ffd166;
+    --cg-warn: #ff7a59;
+    --cg-bad: #ff6b6b;
+    --cg-radius: 14px;
+    --cg-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --cg-top: 0px;      /* the site's bar above us, when there is one (set by app.js) */
+    --cg-bottom: 0px;   /* the site's phone tab bar below us */
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--cg-bg); }
+  #cg-app, .cg-dialog { color: var(--cg-text); font-family: var(--cg-font); }
+  #play:focus { outline: none; }
+  body { overflow: hidden; -webkit-tap-highlight-color: transparent; }
+  #cg-app button, .cg-dialog button { font: inherit; color: inherit; cursor: pointer; }
+  #cg-app { display: grid; grid-template-rows: auto 1fr auto; height: calc(100vh - var(--cg-top) - var(--cg-bottom)); height: calc(100dvh - var(--cg-top) - var(--cg-bottom)); }
+
+  /* top bar */
+  .cg-top { display: flex; align-items: center; gap: 10px; padding: 8px 12px; padding-top: max(8px, env(safe-area-inset-top)); border-bottom: 1px solid var(--cg-line); background: var(--cg-bg2); }
+  .cg-brand { display: flex; align-items: center; gap: 8px; font-weight: 700; letter-spacing: .2px; white-space: nowrap; }
+  .cg-brand svg { width: 26px; height: 26px; }
+  .cg-modes { display: flex; gap: 4px; margin-left: auto; background: var(--cg-panel); padding: 3px; border-radius: 999px; border: 1px solid var(--cg-line); }
+  .cg-modes button { border: 0; background: transparent; padding: 6px 12px; border-radius: 999px; font-size: 14px; color: var(--cg-dim); }
+  .cg-modes button[aria-pressed="true"] { background: var(--cg-leaf); color: var(--cg-leaf-ink); font-weight: 650; }
+  .cg-icon-btn { border: 1px solid var(--cg-line); background: var(--cg-panel); width: 36px; height: 36px; border-radius: 50%; font-weight: 700; flex: none; }
+  @media (max-width: 520px) { .cg-brand span { display: none; } .cg-modes button { padding: 6px 10px; } }
+
+  /* stage: the goal card beside the board on wide screens, above it on narrow ones */
+  .cg-stage { display: grid; grid-template-columns: 330px 1fr; min-height: 0; }
+  @media (max-width: 860px) { .cg-stage { grid-template-columns: 1fr; grid-template-rows: auto 1fr; } }
+  #cg-side { padding: 12px; overflow-y: auto; border-right: 1px solid var(--cg-line); background: var(--cg-bg2); }
+  @media (max-width: 860px) { #cg-side { border-right: 0; border-bottom: 1px solid var(--cg-line); padding: 8px 12px; max-height: 38vh; } }
+  #cg-board { position: relative; min-height: 0; overflow: hidden; }
+  #cg-cv { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+
+  .cg-head { display: flex; align-items: baseline; gap: 8px; }
+  .cg-head h1 { font-size: 18px; margin: 0; line-height: 1.25; }
+  .cg-num { color: var(--cg-faint); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .cg-learn { color: var(--cg-dim); font-size: 14px; line-height: 1.45; margin: 6px 0 8px; }
+  .cg-more { border: 0; background: none; color: var(--cg-leaf); padding: 0; font-size: 13px; }
+  .cg-hint { font-size: 13px; color: var(--cg-dim); background: var(--cg-panel); border-left: 3px solid var(--cg-gold); padding: 6px 8px; border-radius: 6px; margin: 6px 0; }
+  .cg-goals { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
+  .cg-goals li { display: grid; grid-template-columns: 20px 1fr auto; gap: 6px; align-items: center; background: var(--cg-panel); border: 1px solid var(--cg-line); border-radius: 10px; padding: 6px 8px; font-size: 13.5px; }
+  .cg-goals li .cg-tick { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--cg-faint); display: grid; place-items: center; font-size: 11px; }
+  .cg-goals li.cg-ok .cg-tick { border-color: var(--cg-leaf); background: var(--cg-leaf); color: var(--cg-leaf-ink); }
+  .cg-goals li.cg-burn .cg-tick { border-color: var(--cg-bad); color: var(--cg-bad); }
+  .cg-goals .cg-now { color: var(--cg-dim); font-variant-numeric: tabular-nums; font-size: 12.5px; text-align: right; }
+  .cg-goals li.cg-ok .cg-now { color: var(--cg-leaf); }
+  .cg-goals li.cg-burn .cg-now { color: var(--cg-bad); }
+  .cg-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: 0; box-shadow: 0 0 6px currentColor; }
+  .cg-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+  .cg-btn { border: 1px solid var(--cg-line); background: var(--cg-panel2); padding: 7px 12px; border-radius: 10px; font-size: 14px; }
+  .cg-btn:hover { border-color: var(--cg-faint); }
+  .cg-btn.cg-primary { background: var(--cg-leaf); color: var(--cg-leaf-ink); border-color: var(--cg-leaf); font-weight: 650; }
+  .cg-btn[disabled] { opacity: .45; cursor: default; }
+  .cg-stat { font-size: 13px; color: var(--cg-dim); }
+  .cg-stat b { color: var(--cg-text); font-variant-numeric: tabular-nums; }
+  @media (max-width: 860px) {
+    .cg-learn { margin: 4px 0; font-size: 13px; }
+    #cg-side.cg-collapsed .cg-learn, #cg-side.cg-collapsed .cg-hint { display: none; }
+  }
+
+  /* dock */
+  #cg-dock { border-top: 1px solid var(--cg-line); background: var(--cg-bg2); padding: 6px 8px; padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+  .cg-on-site #cg-dock { padding-bottom: 6px; }
+  .cg-on-site .cg-top { padding-top: 8px; }
+  #cg-values { display: flex; gap: 6px; overflow-x: auto; padding: 2px 2px 6px; scrollbar-width: none; min-height: 0; }
+  #cg-values:empty { display: none; }
+  #cg-values::-webkit-scrollbar, #cg-tools::-webkit-scrollbar { display: none; }
+  .cg-chip { flex: none; border: 1px solid var(--cg-line); background: var(--cg-panel); border-radius: 999px; padding: 5px 11px; font-size: 13.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .cg-chip[aria-pressed="true"] { border-color: var(--cg-gold); background: #33301a; color: var(--cg-gold); }
+  .cg-chip[disabled] { opacity: .4; }
+  .cg-chip small { color: var(--cg-faint); margin-left: 4px; }
+  #cg-tools { display: flex; gap: 4px; overflow-x: auto; justify-content: safe center; scrollbar-width: none; }
+  .cg-tool { flex: none; position: relative; width: 62px; border: 1px solid transparent; background: transparent; border-radius: 12px; padding: 5px 2px 4px; display: grid; justify-items: center; gap: 2px; font-size: 11.5px; color: var(--cg-dim); }
+  .cg-tool svg { width: 28px; height: 28px; }
+  .cg-tool[aria-pressed="true"] { background: var(--cg-panel2); border-color: var(--cg-leaf); color: var(--cg-text); }
+  .cg-tool .cg-badge { position: absolute; top: 2px; right: 6px; background: var(--cg-gold); color: #2a2200; font-size: 10.5px; font-weight: 700; border-radius: 999px; padding: 0 5px; line-height: 16px; }
+  .cg-tool .cg-badge.cg-zero { background: var(--cg-line); color: var(--cg-faint); }
+  .cg-sep { flex: none; width: 1px; background: var(--cg-line); margin: 6px 4px; }
+
+  /* overlays on the board */
+  #cg-tip { position: absolute; pointer-events: none; background: rgba(10,20,14,.92); border: 1px solid var(--cg-line); border-radius: 8px; padding: 4px 8px; font-size: 12.5px; white-space: nowrap; transform: translate(-50%, calc(-100% - 14px)); font-variant-numeric: tabular-nums; z-index: 3; }
+  #cg-tip b { color: var(--cg-gold); }
+  #cg-toast { position: absolute; left: 50%; top: 12px; transform: translate(-50%, -20px); opacity: 0; transition: opacity .25s, transform .25s; background: var(--cg-panel2); border: 1px solid var(--cg-line); border-radius: 12px; padding: 8px 14px; font-size: 14px; max-width: min(92%, 460px); text-align: center; pointer-events: none; z-index: 4; box-shadow: 0 6px 24px rgba(0,0,0,.4); }
+  #cg-toast.cg-show { opacity: 1; transform: translate(-50%, 0); }
+  #cg-toast.cg-warn { border-color: var(--cg-warn); }
+  #cg-insp { position: absolute; right: 12px; bottom: 12px; width: min(300px, calc(100% - 24px)); background: rgba(19,33,25,.97); border: 1px solid var(--cg-line); border-radius: var(--cg-radius); padding: 10px 12px; z-index: 5; box-shadow: 0 10px 30px rgba(0,0,0,.45); }
+  #cg-insp h3 { margin: 0 0 4px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
+  #cg-insp h3 button { border: 0; background: none; color: var(--cg-dim); font-size: 18px; line-height: 1; padding: 2px 4px; }
+  #cg-insp dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 6px 0; font-size: 13px; }
+  #cg-insp dt { color: var(--cg-dim); }
+  #cg-insp dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  #cg-insp input[type=range] { width: 100%; accent-color: var(--cg-leaf); }
+  #cg-insp .cg-note { font-size: 12.5px; color: var(--cg-dim); margin: 4px 0; }
+
+  /* dialogs */
+  .cg-dialog { border: 1px solid var(--cg-line); background: var(--cg-panel); color: var(--cg-text); border-radius: 18px; padding: 0; width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  .cg-dialog::backdrop { background: rgba(3,8,5,.6); backdrop-filter: blur(2px); }
+  .cg-dlg { padding: 18px 20px 20px; overflow-y: auto; max-height: calc(100dvh - 34px); }
+  .cg-dlg h2 { margin: 0 0 8px; font-size: 20px; }
+  .cg-dlg h3 { margin: 16px 0 4px; font-size: 15px; color: var(--cg-leaf); }
+  .cg-dlg p, .cg-dlg li { font-size: 14.5px; line-height: 1.5; color: var(--cg-dim); }
+  .cg-dlg p b, .cg-dlg li b { color: var(--cg-text); }
+  .cg-dlg .cg-formula { font-family: ui-monospace, Consolas, monospace; color: var(--cg-gold); }
+  .cg-close { float: right; border: 0; background: none; color: var(--cg-dim); font-size: 22px; line-height: 1; padding: 0 2px; }
+  .cg-levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-top: 10px; }
+  .cg-levels button { text-align: left; border: 1px solid var(--cg-line); background: var(--cg-bg2); border-radius: 12px; padding: 8px 10px; font-size: 13.5px; display: grid; gap: 2px; }
+  .cg-levels button small { color: var(--cg-faint); }
+  .cg-levels button.cg-done { border-color: #3d6b4c; }
+  .cg-levels button.cg-done small::after { content: " ✓"; color: var(--cg-leaf); }
+  .cg-levels button.cg-cur { outline: 2px solid var(--cg-gold); }
+  .cg-share { white-space: pre-wrap; font-family: ui-monospace, Consolas, monospace; background: var(--cg-bg2); border: 1px solid var(--cg-line); border-radius: 10px; padding: 10px; font-size: 13.5px; }
+  .cg-big { font-size: 40px; text-align: center; margin: 4px 0; }
+  .cg-center { text-align: center; }
+  #cg-app :focus-visible, .cg-dialog :focus-visible { outline: 2px solid var(--cg-gold); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { #cg-toast { transition: none; } }
+</style>
+</head>
+<body>
+<div id="cg-app">
+  <header class="cg-top">
+    <div class="cg-brand">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><use href="#cg-logo"/></svg>
+      <span>Circuit Garden</span>
+    </div>
+    <nav class="cg-modes" aria-label="Mode">
+      <button data-mode="levels" aria-pressed="true">Levels</button>
+      <button data-mode="daily" aria-pressed="false">Daily</button>
+      <button data-mode="sandbox" aria-pressed="false">Sandbox</button>
+    </nav>
+    <button class="cg-icon-btn" id="cg-help-btn" aria-label="How circuits work" title="How circuits work">?</button>
+  </header>
+
+  <main id="play" class="cg-stage" tabindex="-1">
+    <aside id="cg-side" aria-live="polite"></aside>
+    <div id="cg-board">
+      <canvas id="cg-cv" aria-label="Circuit board"></canvas>
+      <div id="cg-tip" hidden></div>
+      <div id="cg-toast" role="status"></div>
+      <div id="cg-insp" hidden></div>
+    </div>
+  </main>
+
+  <div id="cg-dock">
+    <div id="cg-values" aria-label="Values"></div>
+    <div id="cg-tools" role="toolbar" aria-label="Tools"></div>
+  </div>
+</div>
+
+<dialog id="cg-help" class="cg-dialog">
+  <div class="cg-dlg">
+    <button class="cg-close" data-close aria-label="Close">×</button>
+    <h2>How circuits work</h2>
+    <p><b>Voltage</b> is the push (volts, V). <b>Current</b> is the flow (amps, A; a milliamp, mA, is a thousandth of one). <b>Resistance</b> is how hard a part makes it to flow (ohms, Ω). They are tied together by <b>Ohm’s law</b>: <span class="cg-formula">V = I × R</span>.</p>
+    <h3>Loops</h3>
+    <p>Current only flows round a closed loop, out of the battery’s + end and back into its − end. Break the loop anywhere, with a switch or a gap, and it stops everywhere.</p>
+    <h3>Series and parallel</h3>
+    <p>Parts <b>in series</b> (one after another) all carry the same current, and their voltages add up. Parts <b>in parallel</b> (side by side) all have the same voltage across them, and their currents add up.</p>
+    <p>Resistors in series add: <span class="cg-formula">R = R₁ + R₂</span>. In parallel they resist less: <span class="cg-formula">1/R = 1/R₁ + 1/R₂</span>.</p>
+    <h3>LEDs</h3>
+    <p>An LED only conducts one way (from its anode to its cathode, the way its arrow points). It needs a certain voltage before it lights: about 1.9 V for red and 3 V for blue. Above that, its current shoots up exponentially. That is why an LED always needs a resistor to set its current: <span class="cg-formula">R = (V<sub>battery</sub> − V<sub>LED</sub>) ÷ I</span>. Here 20 mA is full brightness (100%), and past 30 mA it burns out.</p>
+    <h3>Dividers</h3>
+    <p>Two resistors in series split the voltage in proportion: <span class="cg-formula">V<sub>out</sub> = V × R₂ ÷ (R₁ + R₂)</span>. Draw current from the middle and the voltage sags; smaller resistors sag less.</p>
+    <h3>Capacitors</h3>
+    <p>A capacitor stores charge, like a tiny rechargeable tank. Through a resistor it fills (or empties) in about <span class="cg-formula">τ = R × C</span> seconds: 1 kΩ × 1000 µF is one second. In a steady circuit it passes no current at all.</p>
+    <h3>What you’re seeing</h3>
+    <p>The moving dots show conventional current (from + to −, the way the arrows point), and their speed is proportional to the current. Electrons actually drift the other way, and far more slowly. Hover over (or touch) a dot or wire to read its voltage, measured from the battery’s − end.</p>
+    <p>Under the hood is a real circuit solver: <b>modified nodal analysis</b> (Kirchhoff’s current law at every junction, solved as a matrix). LEDs follow the Shockley diode equation, solved by Newton’s method, and capacitors are stepped through time a millisecond at a time. Batteries have 0.5 Ω inside them, so a short circuit is big but not infinite.</p>
+    <h3>Playing</h3>
+    <ul>
+      <li><b>Wire</b>: drag along the dots.</li>
+      <li><b>Parts</b>: pick one and tap the gap between two dots, or drag from dot to dot to point it that way. Tap a battery or LED again to flip it.</li>
+      <li><b>Touch</b> (☝): tap a switch to flip it, or any part to read it, turn a dial, or swap a burnt LED.</li>
+      <li><b>Erase</b>: tap or drag over parts. Shaded parts are planted for good.</li>
+    </ul>
+  </div>
+</dialog>
+
+<dialog id="cg-levels-dlg" class="cg-dialog">
+  <div class="cg-dlg">
+    <button class="cg-close" data-close aria-label="Close">×</button>
+    <h2>Levels</h2>
+    <div class="cg-levels" id="cg-level-grid"></div>
+  </div>
+</dialog>
+
+<dialog id="cg-win" class="cg-dialog">
+  <div class="cg-dlg cg-center" id="cg-win-body"></div>
+</dialog>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="cg-logo" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="14" fill="#10211a"/>
+      <path d="M10 46h14v-12h16v12h14" fill="none" stroke="#e2a75b" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="10" cy="46" r="3.5" fill="#e2a75b"/><circle cx="54" cy="46" r="3.5" fill="#e2a75b"/>
+      <path d="M32 34V22" stroke="#57c46f" stroke-width="3" stroke-linecap="round"/>
+      <g fill="#ff5d52"><ellipse cx="32" cy="12" rx="4.4" ry="6.5"/><ellipse cx="32" cy="12" rx="4.4" ry="6.5" transform="rotate(72 32 18)"/><ellipse cx="32" cy="12" rx="4.4" ry="6.5" transform="rotate(144 32 18)"/><ellipse cx="32" cy="12" rx="4.4" ry="6.5" transform="rotate(216 32 18)"/><ellipse cx="32" cy="12" rx="4.4" ry="6.5" transform="rotate(288 32 18)"/></g>
+      <circle cx="32" cy="18" r="4" fill="#ffd166"/>
+    </symbol>
+  </defs>
+</svg>
+
+<script src="circuit.js"></script>
+<script src="levels.js"></script>
+<script src="daily.js"></script>
+<script src="app.js"></script>
+<script>
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  }
+</script>
+</body>
+</html>

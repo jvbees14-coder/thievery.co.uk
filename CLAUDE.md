@@ -67,6 +67,7 @@ One server, a hall and five rooms off it:
 | `/missions`, `/missions/admin` | `server/missions.js` — the join page, and the control room behind the admin account | never / admin |
 | `/gerrymander/` | static files out of `public/gerrymander/`, with a redirect from `/gerrymander` in `server/index.js` | never |
 | `/pocket-universe/` | static files out of `public/pocket-universe/`, Gerrymander's arrangement (redirect, bar on the way out) plus our tokens | never |
+| `/ripple-tank/`, `/pinball-optics/`, `/falling-sand/`, `/continental-drift/`, `/circuit-garden/`, `/cellular-garden/` | the science toys: static files out of `public/<slug>/`, Pocket Universe's arrangement, driven by `TOYS` in `server/views.js` | never |
 | `/api/site/universe/…` | `server/universe.js` — Pocket Universe's daily board and gallery (its rooms are on the socket, `universe:` messages) | to post |
 | `/lockup` | `server/site.js` — one view, `server/views/lockup.html`; the game is `public/lockup-rules.js` and `public/lockup.{js,css}` | never |
 | `/about`, `/privacy` | `server/site.js` — plain pages, up even in an outage | never |
@@ -199,6 +200,21 @@ from 1701px (measured: the four extras are 1,173px wide, centred, beside a
 14rem account button). Narrower, it is a row under More, a tile in the hall
 and a linked card on the front page. Its service worker's scope is
 `/pocket-universe/`; bump `CACHE` in its `sw.js` when the game changes.
+
+**The science toys** (Ripple Tank, Pinball Optics, Falling Sand, Continental
+Drift, Circuit Garden, Cellular Garden) are six more static games, each made
+in its own folder of `C:\Users\jvbee\OneDrive\Documents\Cool` and copied to
+`public/<slug>/` (web files only: no README, `.bat`, `tools/`, `tests/` or
+`check.js`). `TOYS` in `server/views.js` lists them; `server/index.js` serves
+each like Pocket Universe (redirect to the slash, `withBar` with tokens, the
+skip link landing on `#play`). They are rows under More, tiles in the hall and
+cards on the front page, never links in the bar. Each game measures the bar
+and the phone's tab bar itself and keeps clear of them (the contract is
+`Cool/SITE-FIT.md`). Each keeps its own storage prefix: `rt-`, `po-`, `fs-`,
+`cd-`, `cg-` (Circuit Garden), `cl-` (Cellular Garden). The keys are built
+from the prefix in the games, so `test/site.test.js` lists them by hand
+(`TOY_KEYS`) against /privacy: add any new key to both. Their daily puzzles
+are client-side only; there is no board for them on the server yet.
 
 **Lockup** (`server/views/lockup.html`; `public/lockup-rules.js`,
 `public/lockup.{js,css}`) is a tower

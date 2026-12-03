@@ -483,6 +483,53 @@ async function run() {
     for (const key of keys) assert.ok(privacy.includes(`<code>${key}</code>`), `/privacy does not list ${key}`);
   });
 
+  // The science toys are Pocket Universe's arrangement six times over (TOYS,
+  // in views.js): a redirect to the slash, the page with the bar on, their
+  // files with the right types, a row under More, a tile and a card.
+  const TOYS = [
+    ['ripple-tank', 'Ripple Tank'], ['pinball-optics', 'Pinball Optics'], ['falling-sand', 'Falling Sand'],
+    ['continental-drift', 'Continental Drift'], ['circuit-garden', 'Circuit Garden'], ['cellular-garden', 'Cellular Garden'],
+  ];
+  await check('each science toy is served with the bar, and found from More and the front page', async () => {
+    const front = (await stranger.page('/')).html;
+    const sheet = front.slice(front.indexOf('id="more-sheet"'), front.indexOf('</dialog>', front.indexOf('id="more-sheet"')));
+    for (const [slug, name] of TOYS) {
+      const bare = await stranger.page(`/${slug}?x=1`);
+      assert.equal(bare.status, 301, `/${slug} should redirect`);
+      assert.equal(bare.location, `/${slug}/?x=1`);
+      const res = await stranger.page(`/${slug}/`);
+      assert.equal(res.status, 200, `/${slug}/ is not served`);
+      assert.ok(res.html.includes(`<title>${name} · Thievery</title>`), `/${slug}/: expected its title`);
+      assert.ok(res.html.includes('class="site-bar"') && res.html.includes('href="/tokens.css'), `/${slug}/: no bar or tokens`);
+      assert.ok(res.html.includes(`href="/${slug}/" aria-current="page"`), `/${slug}/: its row under More is not marked`);
+      assert.ok(res.html.includes('id="play"'), `/${slug}/: no #play for the skip link to land on`);
+      assert.ok(!/<script[^>]+src="https?:|<link(?![^>]*rel="canonical")[^>]+href="https?:/.test(res.html), `/${slug}/: loads something from elsewhere`);
+      const sw = await fetch(`http://localhost:${PORT}/${slug}/sw.js`);
+      assert.equal(sw.status, 200, `/${slug}/sw.js is missing`);
+      assert.match(sw.headers.get('content-type') || '', /javascript/);
+      const m = await fetch(`http://localhost:${PORT}/${slug}/manifest.webmanifest`);
+      assert.equal(m.status, 200, `/${slug}/manifest.webmanifest is missing`);
+      assert.ok(sheet.includes(`href="/${slug}/"`), `More does not list ${name}`);
+      assert.equal(front.split(`href="/${slug}/"`).length - 1, 2, `expected ${name}'s row under More and its card`);
+    }
+  });
+
+  // Every key the toys keep in the browser has to be on /privacy. Their keys
+  // are built from a prefix in the games, so they are listed here by hand
+  // from each game's README, and a test in each game's own project.
+  const TOY_KEYS = [
+    'rt-daily', 'rt-prefs', 'rt-tour',
+    'po-levels', 'po-daily', 'po-last', 'po-sandbox', 'po-settings', 'po-tour', 'po-sound',
+    'fs-daily', 'fs-saves', 'fs-settings', 'fs-tour',
+    'cd-daily', 'cd-settings', 'cd-tour',
+    'cg-done', 'cg-level', 'cg-daily-log', 'cg-best-streak', 'cg-sandbox', 'cg-seen', 'cg-val',
+    'cl-daily', 'cl-done', 'cl-garden', 'cl-graph', 'cl-speed', 'cl-tour', 'cl-trails',
+  ];
+  await check('everything the science toys keep in the browser is listed on /privacy', async () => {
+    const privacy = (await stranger.page('/privacy')).html;
+    for (const key of TOY_KEYS) assert.ok(privacy.includes(`<code>${key}</code>`), `/privacy does not list ${key}`);
+  });
+
   // How it works: plain pages anybody can read, listed in server/explainers.js
   // and nowhere else, so an unlisted slug is the 404 and not a half-made page.
   await check('the explainers are served, listed, and linked from the bar', async () => {
