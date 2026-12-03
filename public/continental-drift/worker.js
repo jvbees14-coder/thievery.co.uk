@@ -35,7 +35,7 @@ function plateInfo() {
   return world.plates.map(p => ({ id: p.id, name: p.name, hue: p.hue, alive: p.alive, w: p.w, area: p.area, contArea: p.contArea, speed: CD.plateSpeedCm(p) }));
 }
 
-function post(full) {
+function post(full, stepMs) {
   const elev = new Float32Array(world.elev);
   const owner = new Int16Array(world.owner);
   const btype = new Uint8Array(world.btype);
@@ -58,7 +58,7 @@ function post(full) {
     plates: plateInfo(), hotspots: world.hotspots.map(h => ({ lat: h.lat, lon: h.lon, name: h.name })),
     quakes: newQ.map(q => ({ lat: q.lat, lon: q.lon, M: q.M, type: q.type, t: q.t })),
     quakeCount: world.quakeCount, biggest: world.biggest && { M: world.biggest.M, type: world.biggest.type, t: world.biggest.t },
-    mode, kinematic: !!world.kinematic, seaShift: world.seaShiftM,
+    stepMs: stepMs || 0, mode, kinematic: !!world.kinematic, seaShift: world.seaShiftM,
     history: world.history ? { eras: world.history.eras, start: world.history.start, end: world.history.end } : null,
     puzzle: puzzle && full ? puzzle : undefined, puzzleOn: !!puzzle, check, marks, daily,
   };
@@ -74,22 +74,25 @@ onmessage = (e) => {
     if (m.type === 'load') return load(m);
     if (!world) return;
     if (m.type === 'run') {
-      const dt = m.dt || 0.25;
+      const dt = m.dt || 1;
       let n = m.steps | 0;
-      if (mode === 'history' && world.history && world.t + n * dt > world.history.end) n = Math.max(0, Math.floor((world.history.end - world.t) / dt + 1e-6));
+      // history stops at its end, with a shorter last step if need be
+      const end = mode === 'history' && world.history ? world.history.end : Infinity;
+      if (world.t + n * dt > end) n = Math.max(0, Math.ceil((end - world.t) / dt - 1e-6));
       // the daily clock starts with the player's first move
       if (daily && (daily.done || daily.failed || !daily.moves)) n = 0;
-      for (let k = 0; k < n; k++) CD.step(world, dt);
+      const t0 = performance.now();
+      for (let k = 0; k < n; k++) CD.step(world, Math.min(dt, end - world.t));
       if (!n) CD.computeElevation(world);
-      post(false);
+      post(false, n ? (performance.now() - t0) / n : 0);
     } else if (m.type === 'ff') {
-      // fast-forward (history jumps): 1 Myr chunks (the model splits them when
-      // a plate moves fast), with progress as we go
+      // fast-forward (history jumps): the same 1 Myr steps as normal play (the
+      // model splits them when a plate moves fast), with progress as we go
       const dt = 1;
       const target = m.to;
       while (world.t < target - 1e-6) {
         CD.step(world, Math.min(dt, target - world.t));
-        if (world.steps % 20 === 0) postMessage({ type: 'progress', t: world.t, from: m.from, to: target });
+        if (world.steps % 12 === 0) postMessage({ type: 'progress', t: world.t, from: m.from, to: target });
       }
       // don't replay the skipped years' earthquakes all at once
       for (const q of world.quakes) if (q.t < world.t - 1) q._sent = true;

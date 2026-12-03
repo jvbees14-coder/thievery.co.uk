@@ -53,7 +53,7 @@ for (let j = 0; j < H; j++) {
 // looks that far for plates that may have arrived. Rows nearer the poles have
 // narrower cells, so they look that many more cells east and west; the last
 // few rows just test every plate seen in the rows around them.
-const REACH = 2, RI = new Int32Array(H), ROWWIDE = new Uint8Array(H), RUNCAP = 15;
+const REACH = 3, RI = new Int32Array(H), ROWWIDE = new Uint8Array(H), RUNCAP = 15;
 for (let j = 0; j < H; j++) { RI[j] = Math.ceil(REACH / ROWCOS[j]); ROWWIDE[j] = RI[j] >= RUNCAP ? 1 : 0; }
 
 function cellOf(x, y, z) {
@@ -386,22 +386,50 @@ const tmp = {
   dT: new Float32Array(N), ridge: new Uint8Array(N), seenStamp: new Int32Array(MAX_PLATES), stamp: 0,
   cand: new Int16Array(MAX_PLATES + 1), still: new Uint8Array(MAX_PLATES),
   runL: new Uint8Array(N), runR: new Uint8Array(N),   // same-plate cells to the west / east, up to RUNCAP
+  axX: new Float64Array(MAX_PLATES), axY: new Float64Array(MAX_PLATES), axZ: new Float64Array(MAX_PLATES),
+  axA: new Float64Array(MAX_PLATES), axS: new Float64Array(MAX_PLATES),
 };
 
 /** Advance the world by dt Myr. The grid only notices plates that moved less
     than a cell since last time, so a long step is cut into short ones. */
 function step(world, dt) {
-  let ang = 0;
-  for (const p of world.plates) {
+  // How far does any plate's crust move? A plate turning about a pole moves a
+  // point at angle θ from the pole by sin θ times the turn, so look at where
+  // each plate's crust actually is rather than assume it all lies 90° away.
+  const { plates, owner } = world;
+  const ax = tmp.axX, ay = tmp.axY, az = tmp.axZ, an = tmp.axA, s2 = tmp.axS;
+  for (const p of plates) {
+    const k = p.id; an[k] = 0; s2[k] = 0;
     if (!p.alive) continue;
+    let u = null, ang = 0;
     if (world.kinematic) {
       const q1 = world.kinematic(p, world.t + dt);
-      if (q1) { const d = Math.abs(p.q[0] * q1[0] + p.q[1] * q1[1] + p.q[2] * q1[2] + p.q[3] * q1[3]); ang = Math.max(ang, 2 * Math.acos(Math.min(1, d))); continue; }
+      if (q1) {
+        const dq = qmul(q1, qconj(p.q)), sw = Math.hypot(dq[1], dq[2], dq[3]);
+        ang = 2 * Math.atan2(sw, Math.abs(dq[0]));
+        if (sw > 1e-12) u = [dq[1] / sw, dq[2] / sw, dq[3] / sw];
+      }
     }
-    ang = Math.max(ang, Math.min(len(p.w), P.maxSpeed / R_KM) * dt);
+    if (!u) {
+      const r = len(p.w);
+      ang = Math.min(r, P.maxSpeed / R_KM) * dt;
+      if (r > 1e-12) u = [p.w[0] / r, p.w[1] / r, p.w[2] / r];
+    }
+    if (!u || ang < 1e-12) continue;
+    ax[k] = u[0]; ay[k] = u[1]; az[k] = u[2]; an[k] = ang;
   }
-  const n = Math.max(1, Math.ceil(ang / ((REACH - 0.2) * CELL_RAD)));
-  for (let k = 0; k < n; k++) stepOnce(world, dt / n);
+  for (let c = 0; c < N; c++) {
+    const k = owner[c]; if (k < 0 || an[k] === 0) continue;
+    const x = VX[c], y = VY[c], z = VZ[c];
+    const cx = ay[k] * z - az[k] * y, cy = az[k] * x - ax[k] * z, cz = ax[k] * y - ay[k] * x;
+    const s = cx * cx + cy * cy + cz * cz;
+    if (s > s2[k]) s2[k] = s;
+  }
+  let move = 0;
+  for (const p of plates) if (an[p.id] > 0) move = Math.max(move, an[p.id] * Math.min(1, Math.sqrt(s2[p.id]) + 0.02));
+  const n = Math.max(1, Math.ceil(move / ((REACH - 0.2) * CELL_RAD)));
+  // The plates move in n short hops; heights, erosion and faults once at the end.
+  for (let k = 0; k < n; k++) stepOnce(world, dt / n, k === n - 1 ? dt : 0);
 }
 
 /** Is every cell within ri columns of column i, in rows ja..jb, on plate p0? */
@@ -413,7 +441,7 @@ function uniform(prev, runL, runR, ja, jb, i, p0, ri) {
   return true;
 }
 
-function stepOnce(world, dt) {
+function stepOnce(world, dt, dtAll) {
   const { plates, owner, lidx } = world;
   const t0 = world.t, t1 = t0 + dt;
   world._ridge = tmp.ridge; tmp.ridge.fill(0);
@@ -534,7 +562,7 @@ function stepOnce(world, dt) {
       const d = sp > 1e-6 ? scale(vrel, 1 / sp) : [0, 0, 0];
       if (lp.cont[ll] > 0.5 && wp.cont[wl] > 0.3) {
         // Continental collision: too light to sink, the crust stacks up.
-        const T = lp.thick[ll] * 0.85;
+        const T = lp.thick[ll] * 0.85 * OVERLAP_GAIN;
         depositCrust(world, wp, r, d, T);
         const key = lp.id < wp.id ? lp.id + ',' + wp.id : wp.id + ',' + lp.id;
         collide.set(key, (collide.get(key) || 0) + 1);
@@ -552,9 +580,9 @@ function stepOnce(world, dt) {
             const ac = cellOf(r[0] + d[0] * k, r[1] + d[1] * k, r[2] + d[2] * k);
             if (owner[ac] !== wp.id) continue;
             const al = lidx[ac];
-            wp.thick[al] = Math.min(P.maxT, wp.thick[al] + P.arcT / RES);
-            wp.cont[al] = Math.min(1, wp.cont[al] + P.arcCont / RES);
-            addVolc(wp, al, t1, P.arcVolc / RES);
+            wp.thick[al] = Math.min(P.maxT, wp.thick[al] + P.arcT * OVERLAP_GAIN / RES);
+            wp.cont[al] = Math.min(1, wp.cont[al] + P.arcCont * OVERLAP_GAIN / RES);
+            addVolc(wp, al, t1, P.arcVolc * OVERLAP_GAIN / RES);
             arcAct[ac] = Math.min(1, arcAct[ac] + 0.5);
           }
           world.btype[c] = 2;
@@ -608,15 +636,16 @@ function stepOnce(world, dt) {
     }
   }
 
-  // 6. Heights, erosion, sea level.
-  computeElevation(world);
-  erode(world, dt);
-  if (world.steps % 6 === 0) solveSea(world);
-  // 7. Faults: classify boundaries, load them with strain, release earthquakes.
-  boundaries(world, dt);
-  world.steps++;
-  if (world.steps % 4 === 0) updateAreas(world);
   world.version++;
+  if (!dtAll) return;
+  // 6. Heights, erosion, sea level (once per step, over the whole step).
+  computeElevation(world);
+  erode(world, dtAll);
+  solveSea(world);
+  // 7. Faults: classify boundaries, load them with strain, release earthquakes.
+  boundaries(world, dtAll);
+  world.steps++;
+  updateAreas(world);
 }
 
 const BELT = [0.26, 0.24, 0.2, 0.17, 0.13];
@@ -624,6 +653,11 @@ const BELT = [0.26, 0.24, 0.2, 0.17, 0.13];
 // sees it RES times as often at finer grids, so the rate is divided by RES.
 const MARGIN_THIN = 2.4 / RES;
 const ARC_ANG = 2.2 * DEG;   // arcs stand ~250 km behind the trench
+// Arcs and collision belts grow per overlapping cell, and nearest-cell sampling
+// makes a few extra overlaps every hop whatever its length. The rates were set
+// with 0.5 Myr hops; the page now runs 1 Myr steps, so each overlap counts a
+// little more to keep ranges as high (checked on Earth, History and random worlds).
+const OVERLAP_GAIN = 1.15;
 /** Thickened crust from a collision or scraped-off sediment, spread a little inland. */
 function depositCrust(world, wp, r, d, T) {
   const { owner, lidx } = world;

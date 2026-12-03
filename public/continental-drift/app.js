@@ -48,9 +48,11 @@ function loadScene(name, opts) {
 let lastPuzzle = null, firstFrame = true;
 function onFrame(m) {
   pending = false;
+  if (m.stepMs > 0) stepMs = stepMs * 0.7 + Math.min(500, m.stepMs) * 0.3;
   if (m.puzzle) lastPuzzle = m.puzzle;
   snap = m;
-  dirty = true;
+  requestPaint();
+  pump(performance.now());   // start the next step while this one is drawn
   hideLoader();
   if (firstFrame) { firstFrame = false; maybeStartTour(); }
   for (const q of m.quakes) if (q.M >= 6.8) quakesVis.push({ ...q, born: performance.now() });
@@ -313,79 +315,43 @@ $('viewBtn').addEventListener('click', () => {
   else { view.lon = view.glon; view.lat = view.glat * 0.5; setView('map', true); }
 });
 
-/* ---------------- Colour ---------------- */
-const STOPS = [[-11, '#040b1e'], [-7.5, '#081a40'], [-5.5, '#0f2b5c'], [-4, '#18427f'], [-2.5, '#24619f'], [-1, '#3b8cc0'], [-0.15, '#6cc0dc'], [-0.001, '#9edbe6'],
-  [0, '#4f8a4a'], [0.25, '#5f9a52'], [0.7, '#93a660'], [1.3, '#b9a067'], [2.2, '#a07a52'], [3.2, '#85664f'], [4.3, '#9c948c'], [5.4, '#e4e4e2'], [8, '#ffffff']];
-const LUT_MIN = -11, LUT_MAX = 8, LUT_N = 2048;
-const LUT = new Uint8Array(LUT_N * 3);
-(function () {
-  const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
-  const st = STOPS.map(([h, c]) => [h, hex(c)]);
-  for (let k = 0; k < LUT_N; k++) {
-    const h = LUT_MIN + (LUT_MAX - LUT_MIN) * k / (LUT_N - 1);
-    let a = 0; while (a < st.length - 2 && st[a + 1][0] <= h) a++;
-    const [h0, c0] = st[a], [h1, c1] = st[a + 1];
-    const u = Math.max(0, Math.min(1, (h - h0) / (h1 - h0)));
-    for (let ch = 0; ch < 3; ch++) LUT[k * 3 + ch] = Math.round(c0[ch] + (c1[ch] - c0[ch]) * u);
-  }
-})();
-// Draw at least two pixels per degree: upsample a 1° grid 2x, draw a finer one as is.
-const UP = RES >= 2 ? 1 : 2;
+// Draw two pixels per cell, with heights blended between cells, so coasts and
+// contours come out smooth rather than in cell-sized steps.
+const UP = 2;
 const RW = W * UP, RH = H * UP;
 const off = document.createElement('canvas'); off.width = RW; off.height = RH;
 const offCtx = off.getContext('2d');
 const img = offCtx.createImageData(RW, RH);
 const buf32 = new Uint32Array(img.data.buffer);
-const hRel = new Float32Array(RW * RH);
 function hueRGB(h) { const k = (n) => { const x = (n + h / 60) % 6; return 1 - Math.max(0, Math.min(1, Math.min(x, 4 - x))); }; return [k(5) * 255, k(3) * 255, k(1) * 255]; }
-const BCOL = [null, [255, 224, 102], [255, 95, 109], [255, 159, 67], [199, 155, 255]];
 
-function renderBuffer() {
-  const e = snap.elev, sea = snap.sea, own = snap.owner, bt = snap.btype;
-  // 1. heights relative to the sea (bilinear when upsampling)
-  if (UP === 1) for (let k = 0; k < N; k++) hRel[k] = e[k] - sea;
-  else for (let Y = 0; Y < RH; Y++) {
-    const v = (Y + 0.5) / 2 - 0.5, j0 = Math.max(0, Math.floor(v)), j1 = Math.min(H - 1, j0 + 1), fy = Math.max(0, Math.min(1, v - j0));
-    for (let X = 0; X < RW; X++) {
-      const u = (X + 0.5) / 2 - 0.5; let i0 = Math.floor(u); const fx = u - i0;
-      if (i0 < 0) i0 += W; const i1 = (i0 + 1) % W;
-      const a = e[j0 * W + i0], b = e[j0 * W + i1], c = e[j1 * W + i0], d = e[j1 * W + i1];
-      hRel[Y * RW + X] = (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy - sea;
-    }
-  }
-  const L = settings.layers;
-  const tints = snap.plates.map(p => hueRGB(p.hue));
-  for (let Y = 0; Y < RH; Y++) {
-    const lat = 90 - (Y + 0.5) * 180 / RH;
-    const polar = Math.abs(lat) > 64 ? Math.min(1, (Math.abs(lat) - 64) / 8) : 0;
-    const yu = Math.max(0, Y - 1), yd = Math.min(RH - 1, Y + 1);
-    for (let X = 0; X < RW; X++) {
-      const k = Y * RW + X, h = hRel[k];
-      const xl = X ? k - 1 : k + RW - 1, xr = X < RW - 1 ? k + 1 : k - RW + 1;
-      let li = Math.round((h - LUT_MIN) / (LUT_MAX - LUT_MIN) * (LUT_N - 1)); li = li < 0 ? 0 : li >= LUT_N ? LUT_N - 1 : li;
-      let r = LUT[li * 3], g = LUT[li * 3 + 1], b = LUT[li * 3 + 2];
-      // hillshade, light from the north-west
-      const gx = hRel[xr] - hRel[xl], gy = hRel[yd * RW + X] - hRel[yu * RW + X];
-      const sh = h > 0 ? 1 + Math.max(-0.45, Math.min(0.45, (-gx + gy) * 0.55)) : 1 + Math.max(-0.2, Math.min(0.2, (-gx + gy) * 0.12));
-      r *= sh; g *= sh; b *= sh;
-      if (polar && h > 0) { const p = polar * 0.85; r += (236 - r) * p; g += (242 - g) * p; b += (246 - b) * p; }
-      const c = UP === 1 ? k : Math.floor(Y / 2) * W + Math.floor(X / 2);
-      if (L.plates) { const t = tints[own[c]]; if (t) { r = r * 0.68 + t[0] * 0.32; g = g * 0.68 + t[1] * 0.32; b = b * 0.68 + t[2] * 0.32; } }
-      if (L.bound && bt[c]) {
-        // draw the edge itself: only pixels on the side touching another plate
-        const i = c % W, j = (c - i) / W;
-        const right = j * W + (i + 1) % W, down = j < H - 1 ? c + W : c;
-        const onEdge = UP === 1 ? own[right] !== own[c] || own[down] !== own[c] : ((X & 1) && own[right] !== own[c]) || ((Y & 1) && own[down] !== own[c]);
-        if (onEdge) { const bc = BCOL[bt[c]]; r = bc[0]; g = bc[1]; b = bc[2]; }
-      }
-      buf32[k] = 0xff000000 | (Math.min(255, b) << 16) | (Math.min(255, g) << 8) | Math.min(255, r);
-    }
-  }
-  offCtx.putImageData(img, 0, 0);
+const perf = { render: 0, globe: 0, frames: 0, pics: 0, since: performance.now() };
+// The picture is painted in paint.js. One job at a time; if a newer snapshot
+// lands meanwhile, it is painted next (older ones are skipped).
+const painter = new Worker('paint.js');
+let painting = false, paintWanted = false, spare = null, paintId = 0;
+function requestPaint() {
+  if (!snap) return;
+  if (painting) { paintWanted = true; return; }
+  painting = true; paintWanted = false;
+  const elev = snap.elev.slice(), owner = snap.owner.slice(), btype = snap.btype.slice();
+  const L = settings.layers, msg = { elev, owner, btype, sea: snap.sea, hues: snap.plates.map(p => p.hue), tint: L.plates, bound: L.bound, out: spare, id: ++paintId };
+  const tr = [elev.buffer, owner.buffer, btype.buffer]; if (spare) tr.push(spare);
+  spare = null;
+  painter.postMessage(msg, tr);
 }
+painter.onmessage = (e) => {
+  const m = e.data;
+  img.data.set(new Uint8ClampedArray(m.out));
+  offCtx.putImageData(img, 0, 0);
+  spare = m.out; painting = false; dirty = true;
+  perf.render = perf.render * 0.8 + m.ms * 0.2; perf.pics++;
+  if (paintWanted) requestPaint();
+};
+painter.onerror = (e) => console.error('paint worker', e.message);
 
 /* ---------------- Globe ---------------- */
-let globeKey = '', gSize = 0, gIdx = null, gShade = null, gCanvas = null, gCtx = null, gImg = null, g32 = null;
+let globeKey = '', gSize = 0, gIdx = null, gShade = null, gFx = null, gFy = null, gCanvas = null, gCtx = null, gImg = null, g32 = null;
 function buildGlobe() {
   const R = globeR();
   gSize = Math.max(64, Math.min(Math.round(2 * R * DPR), 900));
@@ -395,7 +361,7 @@ function buildGlobe() {
   if (!gCanvas || gCanvas.width !== gSize) {
     gCanvas = document.createElement('canvas'); gCanvas.width = gCanvas.height = gSize;
     gCtx = gCanvas.getContext('2d'); gImg = gCtx.createImageData(gSize, gSize); g32 = new Uint32Array(gImg.data.buffer);
-    gIdx = new Int32Array(gSize * gSize); gShade = new Float32Array(gSize * gSize);
+    gIdx = new Int32Array(gSize * gSize); gShade = new Float32Array(gSize * gSize); gFx = new Float32Array(gSize * gSize); gFy = new Float32Array(gSize * gSize);
   }
   const { f, e, n } = globeAxes();
   const light = CD.norm([-0.35, 0.45, 0.82]);
@@ -407,9 +373,11 @@ function buildGlobe() {
       const nz = Math.sqrt(1 - d);
       const wx = e[0] * nx + n[0] * ny + f[0] * nz, wy = e[1] * nx + n[1] * ny + f[1] * nz, wz = e[2] * nx + n[2] * ny + f[2] * nz;
       const lat = Math.asin(Math.max(-1, Math.min(1, wz))), lon = Math.atan2(wy, wx);
-      let X = Math.floor((lon + Math.PI) / (2 * Math.PI) * RW); if (X >= RW) X = RW - 1;
-      let Y = Math.floor((Math.PI / 2 - lat) / Math.PI * RH); if (Y >= RH) Y = RH - 1;
-      gIdx[k] = Y * RW + X;
+      // blend the four nearest map pixels (the map has more detail than the globe shows)
+      const u = (lon + Math.PI) / (2 * Math.PI) * RW - 0.5, v = Math.min(RH - 1, Math.max(0, (Math.PI / 2 - lat) / Math.PI * RH - 0.5));
+      let X = Math.floor(u); const fx = u - X; if (X < 0) X += RW; if (X >= RW) X -= RW;
+      const Y = Math.min(RH - 2, Math.floor(v));
+      gIdx[k] = Y * RW + X; gFx[k] = fx; gFy[k] = v - Y;
       gShade[k] = 0.55 + 0.45 * Math.max(0, nx * light[0] + ny * light[1] + nz * light[2]) + 0.12 * nz;
     }
   }
@@ -419,8 +387,14 @@ function renderGlobe() {
   for (let k = 0; k < gIdx.length; k++) {
     const i = gIdx[k];
     if (i < 0) { g32[k] = 0; continue; }
-    const c = buf32[i], s = gShade[k];
-    const r = Math.min(255, (c & 255) * s), g = Math.min(255, ((c >> 8) & 255) * s), b = Math.min(255, ((c >> 16) & 255) * s);
+    const fx = gFx[k], fy = gFy[k], s = gShade[k];
+    const i1 = (i % RW) === RW - 1 ? i - RW + 1 : i + 1;
+    const c00 = buf32[i], c01 = buf32[i1], c10 = buf32[i + RW], c11 = buf32[i1 + RW];
+    const w00 = (1 - fx) * (1 - fy) * s, w01 = fx * (1 - fy) * s, w10 = (1 - fx) * fy * s, w11 = fx * fy * s;
+    let r = (c00 & 255) * w00 + (c01 & 255) * w01 + (c10 & 255) * w10 + (c11 & 255) * w11;
+    let g = ((c00 >> 8) & 255) * w00 + ((c01 >> 8) & 255) * w01 + ((c10 >> 8) & 255) * w10 + ((c11 >> 8) & 255) * w11;
+    let b = ((c00 >> 16) & 255) * w00 + ((c01 >> 16) & 255) * w01 + ((c10 >> 16) & 255) * w10 + ((c11 >> 16) & 255) * w11;
+    if (r > 255) r = 255; if (g > 255) g = 255; if (b > 255) b = 255;
     g32[k] = 0xff000000 | (b << 16) | (g << 8) | r;
   }
   gCtx.putImageData(gImg, 0, 0);
@@ -432,10 +406,9 @@ function draw(now) {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.fillStyle = '#060d18'; ctx.fillRect(0, 0, CW, CH);
   if (!snap) return;
-  if (dirty) { renderBuffer(); if (view.mode === 'globe') globeKey = globeKey; }
   if (view.mode === 'map') {
     const s = mapScale();
-    ctx.imageSmoothingEnabled = view.zoom < 3;
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     const x0 = CW / 2 - (view.lon + 180) * s, y0 = CH / 2 - (90 - view.lat) * s;
     for (let k = -1; k <= 1; k++) { const x = x0 + k * 360 * s; if (x + 360 * s < 0 || x > CW) continue; ctx.drawImage(off, x, y0, 360 * s, 180 * s); }
   } else {
@@ -767,7 +740,7 @@ document.querySelectorAll('[data-scene]').forEach(b => b.addEventListener('click
 const layerIds = { bound: 'lyBound', plates: 'lyPlates', motion: 'lyMotion', quakes: 'lyQuakes', hot: 'lyHot' };
 for (const k in layerIds) {
   const el = $(layerIds[k]); el.checked = !!settings.layers[k];
-  el.addEventListener('change', () => { settings.layers[k] = el.checked; saveSettings(); dirty = true; });
+  el.addEventListener('change', () => { settings.layers[k] = el.checked; saveSettings(); requestPaint(); });
 }
 let seaTimer = 0;
 $('seaSlider').addEventListener('input', () => {
@@ -832,20 +805,34 @@ $('tourSkip').addEventListener('click', endTour);
 window.addEventListener('resize', () => { if (tourAt >= 0) placeRing(TOUR[tourAt]); });
 
 /* ---------------- Main loop ---------------- */
-// Time runs at a set pace (Myr per second of real time, times the speed). Each
-// request covers the time since the last one, in chunks of at most CHUNK Myr;
-// the model splits a chunk further if a plate would cross more than a cell.
-// When the model can't keep up, the frame rate drops, not the pace.
-let lastRun = 0;
+// Time runs at a set pace (Myr per second of real time, times the speed). The
+// time owed builds up and is paid in whole 1 Myr steps (the model's rates are
+// set for steps of that length; it splits one itself when a plate moves fast).
+// Each request is one step, or as many as fit in ~70 ms, so a new picture
+// arrives often, and the next request goes out as soon as a picture lands, so
+// the model and the painting run side by side. A machine that can't keep pace
+// even so runs as fast as it can rather than in big, jerky jumps.
+const STEP_MYR = 1;
+let owed = 0, clock = 0, stepMs = 40;
+function pump(now) {
+  const d = snap && snap.daily;
+  // nothing to run: paused, or a daily puzzle not started yet or already over
+  if (!snap || !running || (d && (d.done || d.failed || !d.moves))) { clock = 0; owed = 0; return; }
+  const hist = snap.mode === 'history';
+  const rate = (hist ? 24 : 15) * SPEEDS[speedIdx];
+  if (clock) owed += rate * Math.min(0.25, (now - clock) / 1000);
+  clock = now;
+  if (pending) return;
+  const chunk = STEP_MYR;
+  owed = Math.min(owed, chunk * 3);   // a slow machine doesn't build a backlog
+  if (owed < chunk) return;
+  const steps = Math.max(1, Math.min(Math.floor(owed / chunk), Math.floor(70 / stepMs)));
+  owed -= steps * chunk; pending = true;
+  worker.postMessage({ type: 'run', steps, dt: chunk });
+}
 function frame(now) {
-  if (snap && !pending && running) {
-    const hist = snap.mode === 'history';
-    const rate = (hist ? 24 : 15) * SPEEDS[speedIdx], chunk = hist ? 0.8 : 0.5;
-    const el = lastRun ? Math.min(0.25, (now - lastRun) / 1000) : 1 / 60;
-    const myr = rate * el, steps = Math.max(1, Math.ceil(myr / chunk - 1e-9));
-    lastRun = now; pending = true;
-    worker.postMessage({ type: 'run', steps, dt: myr / steps });
-  } else if (!running) lastRun = 0;
+  perf.frames++;
+  pump(now);
   draw(now);
   requestAnimationFrame(frame);
 }
@@ -862,5 +849,5 @@ loadScene(['history', 'daily', 'pangaea', 'random', 'earth'].includes(qs.get('sc
 requestAnimationFrame(frame);
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
 // for poking at from the console
-window.__cd = { get snap() { return snap; }, view, worker, settings };
+window.__cd = { get snap() { return snap; }, view, worker, settings, perf, get stepMs() { return stepMs; }, bench(n = 20) { const a = perf.render; const t1 = performance.now(); for (let k = 0; k < n; k++) { globeKey = ""; renderGlobe(); } return { map: a, globe: (performance.now() - t1) / n }; } };
 })();

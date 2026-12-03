@@ -1,8 +1,8 @@
 // Offline support: network first (so updates show up), the cache when offline.
 // Every fetch revalidates with the server, so the browser's own HTTP cache can't
 // hand back an old file next to new ones after an update.
-const CACHE = 'continental-drift-v4';
-const CORE = ['./', './index.html', './app.js', './sim.js', './worlds.js', './daily.js', './worker.js', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
+const CACHE = 'continental-drift-v5';
+const CORE = ['./', './index.html', './app.js', './sim.js', './worlds.js', './daily.js', './worker.js', './paint.js', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
