@@ -49,7 +49,7 @@
   border-radius: var(--radius-l);
   background: radial-gradient(120% 140% at 85% 20%, var(--bg-elevated-2), var(--bg-grouped) 70%);
   border: 1px solid var(--separator);
-  box-shadow: var(--shadow-2), var(--edge-light);
+  box-shadow: var(--edge-light);
   color: var(--label);
 }
 .menu-table::before, .menu-table::after {
@@ -72,16 +72,12 @@
   display: flex; flex-direction: column; gap: var(--space-3);
   padding: var(--space-5);
   border-radius: var(--radius-l);
-  background: var(--bg-elevated); border: 1px solid var(--separator); box-shadow: var(--shadow-2), var(--edge-light);
+  background: var(--bg-elevated); border: 1px solid var(--separator); box-shadow: var(--edge-light);
 }
 .menu-daily h2 { margin: 0; font-size: var(--text-title-2); color: var(--label); }
-/* The day's deck is a badge over the heading, not a second heading under it. */
-.menu-daily-deck {
-  margin: 0; align-self: flex-start;
-  padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill);
-  border: 1px solid var(--accent-edge); background: var(--accent-tint); color: var(--accent);
-  font-size: var(--text-caption); font-weight: 600;
-}
+/* The day's deck is a badge over the heading, not a second heading under it:
+   a .pill.accent in the markup, given a little more room here. */
+.menu-daily-deck { margin: 0; align-self: flex-start; padding: var(--space-1) var(--space-3); }
 /* Ten card backs in a row, the panel's picture of what is on offer. */
 .menu-daily-ten { display: flex; gap: var(--space-1); margin: var(--space-2) 0; }
 .menu-daily-ten i {
@@ -93,7 +89,10 @@
 .menu-daily-line { margin: 0; font-size: var(--text-subhead); font-weight: 600; color: var(--label); }
 .menu-daily-go { align-self: flex-start; margin-top: auto; }
 
-/* --- the doors off the hall ---------------------------------------------- */
+/* --- the doors off the hall ----------------------------------------------
+   Raised by being a step lighter than the page, not by a shadow: on a dark
+   page a lighter surface lifts more than a shadow can, and the shadow is kept
+   for the cards themselves. */
 
 .menu-rooms, .menu-record { display: flex; flex-direction: column; gap: var(--space-4); }
 .menu-grid {
@@ -105,7 +104,7 @@
   display: flex; flex-direction: column; gap: var(--space-2);
   padding: var(--space-4) var(--space-4) var(--space-5);
   border-radius: var(--radius-l);
-  background: var(--bg-elevated); border: 1px solid var(--separator); box-shadow: var(--shadow-2), var(--edge-light);
+  background: var(--bg-elevated); border: 1px solid var(--separator); box-shadow: var(--edge-light);
   color: var(--label); text-decoration: none;
   transition: background var(--dur-quick) var(--ease-out), border-color var(--dur-quick) var(--ease-out), transform var(--dur-base) var(--ease-out);
   position: relative;
@@ -125,7 +124,7 @@
 .tile-gerrymander .icon { color: var(--mm-c4); }
 .tile-lockup .icon { color: var(--r-legendary); }
 .tile-explainers .icon { color: var(--team-a); }
-.tile-universe .icon { color: var(--accent); }
+.tile-universe .icon { color: var(--mm-c0); }
 /* The science toys, each in an ink of its own. */
 .tile-ripple .icon { color: var(--mm-c1); }
 .tile-optics .icon { color: var(--team-b); }
@@ -138,17 +137,21 @@
    own figure line. Hiding it would leave a hole nobody could account for. */
 .menu-tile.is-shut { opacity: 0.55; }
 
-/* The record: four figures on one grouped strip, ruled by the gap. */
+/* The record: four figures, one to a tile, and the tiles take turns between
+   the page's colour and the Vault by night (data-scheme="dark" on every other
+   one), touching, so the change of colour is the only rule between them.
+   By night the dark tiles are a step lighter than the others instead. */
 .menu-record-figures {
-  margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1px;
+  margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0;
   border-radius: var(--radius-l); overflow: hidden;
-  background: var(--separator); border: 1px solid var(--separator);
 }
-.menu-record-figures div { padding: var(--space-4) var(--space-5); background: var(--bg-grouped); }
+.menu-record-figures div { padding: var(--space-5); background: var(--bg-grouped); color: var(--label); }
+.menu-record-figures div[data-scheme="dark"] { background: var(--bg-elevated); }
 .menu-record-figures dt { font-size: var(--text-footnote); color: var(--label-secondary); }
 /* The figures are in the text face, bold, not Limelight: its nought is a
-   half-moon, and a new account's record is all noughts. */
-.menu-record-figures dd { margin: var(--space-1) 0 0; font-size: 2rem; font-weight: 700; line-height: 1.15; font-variant-numeric: var(--numeric); color: var(--label); }
+   half-moon, and a new account's record is all noughts. Big and set tight,
+   because the number is the whole of the tile. */
+.menu-record-figures dd { margin: var(--space-1) 0 0; font-size: 2.5rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: var(--numeric); color: var(--label); }
 
 @media (max-width: 640px) {
   .menu-table { padding: var(--space-5); }
@@ -158,7 +161,7 @@
   .menu-table .menu-table-hand { position: absolute; top: var(--space-3); right: calc(-1 * var(--space-4)); width: 220px; min-width: 0; height: 180px; transform: scale(0.5); transform-origin: top right; }
   .menu-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
   .menu-record-figures { grid-template-columns: 1fr 1fr; }
-  .menu-record-figures dd { font-size: var(--text-title-1); }
+  .menu-record-figures dd { font-size: 2rem; }
   .menu-section-head { font-size: var(--text-title-2); }
 }
 
@@ -177,29 +180,33 @@
 .menu-panel-lede { margin: 0 0 var(--space-5); color: var(--label-secondary); font-size: var(--text-subhead); }
 .menu-panel-foot { margin: var(--space-5) 0 0; font-size: var(--text-footnote); }
 .menu-panel-foot a { color: var(--label-tertiary); text-decoration: none; }
-.menu-panel-foot a:hover { color: var(--accent); }
+.menu-panel-foot a:hover { color: var(--label); }
 
+/* The same tiles as the record on the hall: touching, taking turns between
+   the page and the Vault by night (menu.js marks every other one). */
 .menu-figures {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: var(--space-3);
+  gap: 0;
   margin-bottom: var(--space-5);
+  border-radius: var(--radius-m); overflow: hidden;
 }
 .menu-figure {
-  padding: var(--space-4) var(--space-4);
-  border: 1px solid var(--accent-tint);
-  border-radius: var(--radius-s);
-  background: var(--fill);
+  padding: var(--space-5) var(--space-4);
+  background: var(--bg-grouped);
+  color: var(--label);
   text-align: center;
 }
+.menu-figure[data-scheme="dark"] { background: var(--bg-elevated); }
 .menu-figure b {
   display: block;
   font-family: var(--font-text);
   font-variant-numeric: var(--numeric);
-  font-size: 2rem;
+  font-size: 2.25rem;
   font-weight: 700;
   line-height: 1.1;
-  color: var(--accent);
+  letter-spacing: -0.02em;
+  color: var(--label);
 }
 .menu-figure span {
   display: block;
@@ -218,7 +225,7 @@
   flex-direction: column;
   gap: var(--space-4);
   padding: var(--space-4) 0;
-  border-top: 1px solid var(--accent-tint);
+  border-top: 1px solid var(--separator);
 }
 .menu-form:first-of-type { border-top: 0; }
 
@@ -235,7 +242,7 @@
 .menu-members a.fc-acct { text-decoration: none; box-sizing: border-box; }
 .menu-member-back { margin: 0 0 var(--space-4); font-size: var(--text-footnote); }
 .menu-member-back a { color: var(--label-tertiary); text-decoration: none; }
-.menu-member-back a:hover { color: var(--accent); }
+.menu-member-back a:hover { color: var(--label); }
 .menu-member .menu-form .fc-h4 { margin: 0; }
 .menu-member-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); margin-bottom: var(--space-1); }
 .menu-member-head h3 { margin: 0; font-family: var(--font-display); font-size: var(--text-title-2); font-weight: 400; color: var(--label); }
@@ -249,24 +256,38 @@
    turn beside it; then the turn in words; then the other rooms; then the way
    in for the rooms that need an account. */
 
+/* The page itself runs edge to edge so its bands can; everything that is not
+   a band is held to the page's width inside it. */
 .landing {
-  width: 100%; max-width: var(--page-max); margin: 0 auto; box-sizing: border-box;
-  padding: clamp(var(--space-5), 6vw, var(--space-8)) max(var(--space-4), env(safe-area-inset-right)) var(--space-8) max(var(--space-4), env(safe-area-inset-left));
+  width: 100%; margin: 0; box-sizing: border-box;
+  padding: clamp(var(--space-5), 6vw, var(--space-8)) 0 0;
   display: flex; flex-direction: column; gap: clamp(var(--space-7), 8vw, var(--space-8));
 }
+.landing > * { box-sizing: border-box; width: min(100% - 2 * var(--space-4), var(--page-max)); margin-inline: auto; }
+
+/* --- bands -----------------------------------------------------------------
+   One idea to a band, edge to edge, taking turns with the page: the page's own
+   colour, then a band in the Vault by night (data-scheme="dark" on it), then
+   the page again. The change of colour is the divider, so a band has no
+   border, no radius and no shadow, and very little else in it but a headline.
+   By day that is ivory and navy; by night the band is a step lighter than the
+   page rather than the same navy. */
+.landing > .landing-band {
+  width: 100%; margin: 0;
+  padding: clamp(var(--space-7), 7vw, var(--space-8)) max(var(--space-4), calc((100% - var(--page-max)) / 2));
+  background: var(--bg-grouped); color: var(--label);
+}
+.landing > .landing-band:last-child { margin-bottom: 0; }
+.landing-band .landing-h2 { font-size: clamp(var(--text-title-1), 4vw, 2.75rem); letter-spacing: -0.02em; }
 /* The fan of cards leans out past its own box on purpose. On the narrowest
    screens that would be past the edge of the screen, so the page is clipped
    sideways at its own edge (clip, not hidden, so nothing becomes a scroller). */
 .landing { overflow-x: clip; }
 .landing-hero { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-7); }
 .landing-hero-text { flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-5); }
-.landing-kicker {
-  margin: 0; align-self: flex-start;
-  padding: var(--space-1) var(--space-3); border-radius: var(--radius-pill);
-  border: 1px solid var(--accent-edge); background: var(--accent-tint); color: var(--accent);
-  font-size: var(--text-caption); font-weight: 600;
-}
-.landing-title { margin: 0; font-size: clamp(2.75rem, 6vw, 4.25rem); line-height: 1.02; color: var(--label); text-wrap: balance; }
+/* The kicker is a .pill.accent in the markup; this only gives it room. */
+.landing-kicker { margin: 0; align-self: flex-start; padding: var(--space-1) var(--space-3); }
+.landing-title { margin: 0; font-size: clamp(2.75rem, 6vw, 4.25rem); line-height: 1.02; letter-spacing: -0.02em; color: var(--label); text-wrap: balance; }
 .landing-lede { margin: 0; max-width: 34em; color: var(--label-secondary); }
 .landing-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-5); }
 .landing-play { min-height: 52px; padding: 0 var(--space-5); font-size: var(--text-headline); }
@@ -299,6 +320,9 @@
   background: var(--bg-grouped); border: 1px solid var(--separator);
   font-size: var(--text-subhead); color: var(--label-secondary);
 }
+/* In its band a step is just a card and two lines: the band is the frame. */
+.landing-band .landing-turn li { padding: 0; background: none; border: 0; border-radius: 0; font-size: var(--text-body); }
+.landing-band .landing-turn .turn-card { width: 56px; height: 78px; box-shadow: var(--shadow-card); }
 .landing-turn b { display: block; margin-bottom: var(--space-1); font-size: var(--text-headline); color: var(--label); }
 .turn-card {
   flex: none; width: 44px; height: 62px; box-sizing: border-box; border-radius: var(--radius-m);
@@ -315,14 +339,14 @@
 .room-card {
   display: flex; flex-direction: column; gap: var(--space-3);
   padding: var(--space-5); border-radius: var(--radius-l);
-  background: var(--bg-elevated); border: 1px solid var(--separator); box-shadow: var(--shadow-2), var(--edge-light);
+  background: var(--bg-elevated); border: 1px solid var(--separator); box-shadow: var(--edge-light);
 }
 .room-card h3 { margin: var(--space-1) 0 0; font-family: var(--font-display); font-size: var(--text-title-2); font-weight: 400; line-height: 1.2; color: var(--label); }
 .room-card p { margin: 0; flex: 1; font-size: var(--text-subhead); color: var(--label-secondary); }
 .room-pills { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.pill.rarity-rare { color: var(--r-rare); border-color: currentColor; }
-.pill.rarity-epic { color: var(--r-epic); border-color: currentColor; }
-.pill.rarity-legendary { color: var(--r-legendary); border-color: currentColor; }
+.pill.rarity-rare { color: var(--r-rare); --pill-edge: currentColor; }
+.pill.rarity-epic { color: var(--r-epic); --pill-edge: currentColor; }
+.pill.rarity-legendary { color: var(--r-legendary); --pill-edge: currentColor; }
 
 .room-art { position: relative; height: 132px; border-radius: var(--radius-m); background: var(--bg-grouped); overflow: hidden; }
 .art-flashcards span {
@@ -331,7 +355,7 @@
 }
 .art-flashcards span:nth-child(1) { left: calc(50% - 75px); }
 .art-flashcards span:nth-child(2) { left: calc(50% - 29px); top: 16px; border-color: var(--r-epic); transform: none; }
-.art-flashcards span:nth-child(3) { left: calc(50% + 17px); border-color: var(--r-legendary); transform: rotate(12deg); box-shadow: var(--shadow-2); }
+.art-flashcards span:nth-child(3) { left: calc(50% + 17px); border-color: var(--r-legendary); transform: rotate(12deg); box-shadow: var(--shadow-card); }
 .art-battle { display: flex; flex-direction: column; justify-content: center; gap: var(--space-2); padding: 0 var(--space-5); }
 .art-battle-label { font-size: var(--text-footnote); color: var(--label-secondary); }
 .art-battle-mark { font-size: var(--text-subhead); color: var(--label-tertiary); }
@@ -365,11 +389,11 @@
 .art-map .d3 { background: var(--mm-c4); }
 /* Lockup: three cards in a line, with the band a made hand is drawn on. */
 .art-lockup { display: flex; align-items: center; justify-content: center; }
-.art-run { display: flex; gap: var(--space-3); padding: var(--space-3) var(--space-5); border-radius: var(--radius-pill); background: var(--accent-tint); box-shadow: inset 0 0 0 1px var(--accent-edge); }
+.art-run { display: flex; gap: var(--space-3); padding: var(--space-3) var(--space-5); border-radius: var(--radius-pill); box-shadow: inset 0 0 0 1px var(--ornament); }
 .art-run span {
   display: grid; place-items: center; width: 36px; height: 50px; border-radius: var(--radius-s);
   background: var(--stock); color: var(--stock-ink); border: 1px solid var(--stock-edge);
-  font-weight: 700; font-size: var(--text-subhead); box-shadow: var(--shadow-1);
+  font-weight: 700; font-size: var(--text-subhead); box-shadow: var(--shadow-card);
 }
 
 /* How it works: the Earth inside two satellite orbits, as on its own pages. */
@@ -377,13 +401,13 @@
 .art-explainers .orbit { fill: none; stroke: var(--ornament); stroke-width: 1.5; }
 .art-explainers .earth { fill: var(--bg-elevated-2); stroke: var(--team-a); stroke-width: 2; }
 .art-explainers .grid { fill: none; stroke: var(--team-a); stroke-width: 1; opacity: 0.6; }
-.art-explainers .sat { fill: var(--accent); }
+.art-explainers .sat { fill: var(--ornament); }
 
 /* Pocket Universe: a star, two orbits, a planet, a giant and a comet. */
 .art-universe svg { display: block; width: 100%; height: 100%; }
 .art-universe .orbit { fill: none; stroke: var(--ornament); stroke-width: 1.25; stroke-dasharray: 3 5; }
-.art-universe .sun-glow { fill: var(--accent-tint); }
-.art-universe .sun { fill: var(--accent); }
+.art-universe .sun-glow { fill: var(--separator); }
+.art-universe .sun { fill: var(--mm-c0); }
 .art-universe .planet { fill: var(--team-a); }
 .art-universe .giant { fill: var(--bg-elevated-2); stroke: var(--r-legendary); stroke-width: 2; }
 .art-universe .comet { fill: var(--label); }
@@ -397,28 +421,27 @@
 .art-ripple .ink { stroke: var(--mm-c1); }
 .art-ripple .dot { fill: var(--mm-c1); }
 .art-optics .ink { stroke: var(--team-b); }
-.art-optics .glass { fill: var(--accent-tint); stroke: var(--ornament); stroke-width: 1.5; }
+.art-optics .glass { fill: var(--separator); stroke: var(--ornament); stroke-width: 1.5; }
 .art-sand .dot { fill: var(--mm-c0); }
 .art-sand .water { fill: var(--mm-c1); opacity: 0.7; }
 .art-drift .land { fill: var(--bg-elevated-2); stroke: var(--mm-c4); stroke-width: 2; }
 .art-drift .ink { stroke: var(--mm-c4); }
 .art-circuit .ink { stroke: var(--success); }
-.art-circuit .dot { fill: var(--accent); }
+.art-circuit .dot { fill: var(--mm-c0); }
 .art-life .dot { fill: var(--mm-c5); }
 .room-card h3 a { color: inherit; text-decoration: none; }
-.room-card h3 a::after { content: " ›"; color: var(--accent); }
+.room-card h3 a::after { content: " ›"; color: var(--label-tertiary); }
 @media (hover: hover) and (pointer: fine) {
-  .room-card h3 a:hover { text-decoration: underline; text-decoration-color: var(--accent); }
+  .room-card h3 a:hover { text-decoration: underline; text-decoration-color: currentColor; }
 }
 
-/* The way in. A card back lies under the corner of the band; the door card
-   is the flashcards room's, its two tabs drawn as a segmented control. */
+/* The way in, the last band. A card back lies under the corner of it; the
+   door card is the flashcards room's, its two tabs drawn as a segmented
+   control. */
 #door { scroll-margin-top: calc(var(--bar-h) + var(--space-4)); }
 .landing-door-band {
   position: relative; overflow: hidden;
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6);
-  padding: clamp(var(--space-5), 5vw, var(--space-7));
-  border-radius: var(--radius-l); background: var(--bg-grouped); border: 1px solid var(--separator);
 }
 .landing-door-band::after {
   content: ""; position: absolute; right: -60px; bottom: -80px; width: 260px; height: 360px;
@@ -427,7 +450,7 @@
   background-image: repeating-linear-gradient(45deg, var(--back-edge) 0 1px, transparent 1px 12px), repeating-linear-gradient(-45deg, var(--back-edge) 0 1px, transparent 1px 12px);
 }
 .landing-door-text { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); position: relative; z-index: 1; }
-.landing-door-title { margin: 0; font-size: 2.5rem; line-height: 1.1; color: var(--label); }
+.landing-door-title { margin: 0; font-size: clamp(var(--text-title-1), 4vw, 2.75rem); line-height: 1.1; letter-spacing: -0.02em; color: var(--label); }
 .landing-door-text p { margin: 0; max-width: 30em; color: var(--label-secondary); }
 .landing-door { flex: 1 1 360px; max-width: 440px; position: relative; z-index: 1; }
 .landing-door .door-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0; padding: 2px; border: 0; border-radius: var(--radius-m); background: var(--segment-track); }
@@ -437,7 +460,6 @@
 @media (max-width: 640px) {
   .landing-hand { --card-w: 96px; min-width: 0; height: 300px; }
   .landing-hand .hand-guess { top: 0; right: 0; }
-  .landing-door-title { font-size: var(--text-title-1); }
 }
 
 /* --- a hand of cards, drawn ----------------------------------------------
@@ -451,7 +473,7 @@
   position: absolute; bottom: 0; left: calc(var(--card-w) / -2);
   width: var(--card-w); height: calc(var(--card-w) * 1.44); box-sizing: border-box;
   border-radius: calc(var(--card-w) / 11);
-  box-shadow: var(--shadow-2);
+  box-shadow: var(--shadow-card);
   transform-origin: 50% 140%;
   transform: rotate(var(--turn, 0deg));
 }
@@ -534,7 +556,7 @@ html[data-motion="still"] .hand-card.is-lifted { animation: none; }
   border-collapse: collapse;
   font-size: var(--text-subhead);
 }
-.menu-modes th, .menu-modes td { padding: var(--space-2) var(--space-2); border-bottom: 1px solid var(--accent-tint); }
+.menu-modes th, .menu-modes td { padding: var(--space-2) var(--space-2); border-bottom: 1px solid var(--separator); }
 .menu-modes thead th {
   font-family: var(--font-text);
   font-size: var(--text-caption);
@@ -552,7 +574,7 @@ html[data-motion="still"] .hand-card.is-lifted { animation: none; }
    and still say which sizes a row covers. */
 .menu-modes tbody th span { display: block; font-size: var(--text-caption); color: var(--label-tertiary); }
 .menu-modes td { text-align: right; font-family: var(--font-mono); font-size: var(--text-footnote); color: var(--label-secondary); }
-.menu-modes td:last-child { color: var(--accent); }
+.menu-modes td:last-child { color: var(--label); font-weight: 600; }
 /* Never played is drawn rather than dropped: a table whose rows come and go
    cannot be read twice. */
 .menu-modes .is-empty th, .menu-modes .is-empty td { opacity: 0.45; }

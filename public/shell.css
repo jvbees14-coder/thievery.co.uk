@@ -151,7 +151,7 @@ dialog.more-sheet::backdrop { background: var(--scrim); }
   border-radius: var(--radius-m); color: var(--label); text-decoration: none;
 }
 .more-list a[aria-current="page"] { background: var(--accent-tint); }
-.more-list .icon { width: 24px; height: 24px; flex: none; color: var(--accent); fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.more-list .icon { width: 24px; height: 24px; flex: none; color: var(--label-secondary); fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 .more-list span { display: grid; gap: 2px; }
 .more-list b { font-size: var(--text-body); font-weight: 600; }
 .more-list small { font-size: var(--text-footnote); color: var(--label-secondary); }
@@ -350,7 +350,7 @@ dialog.more-sheet::backdrop { background: var(--scrim); }
   color: var(--label); text-decoration: none;
 }
 @media (hover: hover) and (pointer: fine) {
-  .site-foot a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+  .site-foot a:hover { color: var(--label); text-decoration: underline; text-underline-offset: 3px; }
 }
 .site-foot-aside { font-style: italic; }
 .site-foot-small { color: var(--label-tertiary); }

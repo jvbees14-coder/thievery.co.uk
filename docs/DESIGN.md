@@ -18,6 +18,8 @@ control means one of three things and nothing else:
 
 Decorative brass (corner marks, rules either side of a heading) uses
 `--ornament`, a different token, so the accent never means two things.
+Links are set in `--label` with an underline, not in brass, and a hover,
+a focused field or a section heading is never brass either.
 
 The wordmark appears once, in the bar at the top. The game's own landing card
 repeats it because that page is the game's front door, and the bar is hidden
@@ -216,7 +218,13 @@ often they are broken:
    scheme a raised surface also wears `--edge-light`, the hairline of light
    along its top edge, because on a page this dark light lifts more than
    shadow does. No surface has a border, a shadow *and* a different fill
-   unless each says something different.
+   unless each says something different. A tile on the hall or a panel at
+   the table rests with `--edge-light` alone; it is raised by being
+   lighter, and only a link's hover adds a shadow.
+   **`--shadow-card`** is the fourth, and goes under a card and nothing
+   else: a playing card, a flashcard, the card in a Battle, the cards on
+   the front page. It is heavy by night and a single soft shadow by day, so
+   the cards are the one thing that stands up off the page.
 5. **Space from the scale.** Padding, margins and gaps are `--space-*`.
    10, 14 and 18px are not on it.
 6. **Type from the scale.** No half sizes (12.5, 13.5, 14.5px).
@@ -278,6 +286,15 @@ All in `public/style.css` and `public/shell.css`, all on `/styleguide`.
   `data-swipe="<selector>"` lets a row be slid left to uncover them. A sheet
   marked `data-detents` opens half way up on a phone and its grip pulls it to
   the top. The card table keeps its own brass `.seg`.
+- **Badges.** `.pill` and its tones (`accent`, `good`, `bad`, `bot`,
+  `team-0`, `team-1`). Cut at the corners, so a badge never reads as a
+  button; the tone sets `--pill-edge`, which draws the border and the cut
+  edges together. A badge says a state and is never pressed.
+- **Figures.** A row of numbers (`.menu-figures`, the lifetime record) is
+  a row of touching tiles that take turns between the page and the Vault
+  (`data-scheme="dark"` on every other one), each figure large and tight.
+- **Bands.** A long page (the front door) takes turns between the page and
+  the Vault, full width: `.landing-band` with `data-scheme="dark"`.
 - **Icons.** One set, drawn on a 24 grid with a 1.75 round stroke, in
   `server/views.js` (`ICONS`) and put in with `{{icon:name}}`. An icon-only
   button always has an `aria-label` and a `title`.
@@ -289,6 +306,17 @@ All in `public/style.css` and `public/shell.css`, all on `/styleguide`.
 - In a room the site's bar, tab bar and foot step aside. The top of the table
   has the room, Invite, Full screen and Menu; the action panel is pinned to
   the bottom on a phone.
+- The table is quiet so the cards carry the colour: a hand is a row on the
+  felt, with no border, shadow or corner marks. Your own row sits in a
+  faint well; the row whose turn it is is lit, a step lighter with
+  `--edge-light`, and also says "Their turn" with an arrow. Brass is left
+  to the turn badge, the card you pick and the primary action.
+- **The state of play** (`.playbar`, drawn by `playBar()` in `app.js`) is
+  one glass bar along the bottom: whose turn, the round, how many of your
+  cards are still face down. When there is exactly one thing for you to
+  do (Lock in, Guess this card from a note, Play again for the host) it
+  carries that button, a brass disc with its verb beside it, and the panel
+  above does not repeat it. There is no turn timer, and the bar shows none.
 - The menu: full screen, invite, Animate banners, Larger cards, Vibrate,
   the keyboard shortcuts, the rules, Leave room.
 - Keys: Tab and arrows walk the cards (and carry your own along the row while

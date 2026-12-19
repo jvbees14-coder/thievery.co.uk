@@ -235,7 +235,7 @@ a.list-row:hover, a.list-row:active { background: var(--fill); }
 .search-wrap > input { flex: 1; min-width: 0; }
 .search-cancel {
   appearance: none; border: 0; background: none; cursor: pointer;
-  color: var(--accent); font: inherit; font-size: var(--text-body);
+  color: var(--label); font: inherit; font-size: var(--text-body);
   max-width: 0; padding: 0; overflow: hidden; opacity: 0; white-space: nowrap;
   min-height: var(--hit);
   transition: max-width var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out), padding var(--dur-base) var(--ease-out);

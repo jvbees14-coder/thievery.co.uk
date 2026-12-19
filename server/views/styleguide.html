@@ -55,6 +55,13 @@
     .sg-layers { columns: 2 14rem; margin: 0; padding: 0; list-style: none; font-family: var(--font-mono); font-size: var(--text-caption); color: var(--label-secondary); }
     .sg-layers li { padding: var(--space-1) 0; }
     .sg-glass { position: relative; height: 140px; border-radius: var(--radius-l); overflow: hidden; background: repeating-linear-gradient(45deg, var(--accent-tint) 0 12px, transparent 12px 24px), var(--bg-grouped); }
+    .sg-cards { display: flex; gap: var(--space-4); align-items: center; padding: var(--space-5) var(--space-4); border-radius: var(--radius-l); background: var(--bg); }
+    .sg-cards { --card-w: 58px; --card-h: 82px; --card-rank: 21px; }
+    .sg-band { padding: var(--space-6) var(--space-5); border-radius: var(--radius-l); }
+    .sg-band + .sg-band { margin-top: 0; }
+    .sg-band.is-dark { background: var(--bg-grouped); color: var(--label); }
+    .sg-band h3 { margin-top: 0; font-size: var(--text-title-2); letter-spacing: -0.02em; }
+    .sg-band p { margin: 0; color: var(--label-secondary); }
     .sg-glass div { position: absolute; left: var(--space-4); right: var(--space-4); bottom: var(--space-4); padding: var(--space-3) var(--space-4); border-radius: var(--radius-l); background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border: 1px solid var(--glass-edge); }
   </style>
 </head>
@@ -142,6 +149,13 @@
         <div style="box-shadow: var(--shadow-2), var(--edge-light)">--shadow-2 · raised</div>
         <div style="box-shadow: var(--shadow-3), var(--edge-light)">--shadow-3 · floating</div>
       </div>
+      <h3>Cards</h3>
+      <p class="muted">A playing card, a flashcard and the card in a Battle wear <code>--shadow-card</code>: heavy by night, the one soft shadow of a product shot by day. Nothing else does. At the table the panels and hands are raised by being lighter, never by a shadow, so the cards are what stands up off the felt.</p>
+      <div class="sg-cards" data-scheme="dark">
+        <div class="card black down"><span class="suit" aria-hidden="true">♠</span></div>
+        <div class="card red down"><span class="suit" aria-hidden="true">♦</span></div>
+        <div class="card black faceup"><span class="rank">7</span><span class="suit" aria-hidden="true">♠</span></div>
+      </div>
     </section>
 
     <section aria-labelledby="sg-motion">
@@ -189,7 +203,8 @@
         <button class="btn" type="button" disabled>Add a bot</button>
         <button class="btn danger" type="button" disabled>Delete</button>
       </div>
-      <h3>Pills</h3>
+      <h3>Badges</h3>
+      <p class="muted">Cut at the corners, so a badge never reads as a button. A badge says a state; it is never pressed.</p>
       <div class="sg-row">
         <span class="pill">Waiting</span>
         <span class="pill accent">Your turn</span>
@@ -284,6 +299,24 @@
         </div>
         <div class="sg-glass"><div>Glass: for controls that float over the page, and nothing else.</div></div>
       </div>
+    </section>
+
+    <section aria-labelledby="sg-table">
+      <h2 id="sg-table">At the table</h2>
+      <p class="muted">The state of play: one glass bar under the table with whose turn it is, the round and how much of your hand is still hidden. When there is exactly one thing for you to do next, a brass disc carries it, always with its verb beside it.</p>
+      <div data-scheme="dark" style="padding: var(--space-4); border-radius: var(--radius-l); background: var(--bg); display: grid; gap: var(--space-3)">
+        <section class="playbar" style="position: static; margin: 0" aria-label="State of play, arranging">
+          <p class="playbar-facts"><span class="playbar-turn">Arrange your cards</span><span class="playbar-fact">Round <b>1</b></span><span class="playbar-fact"><b>7</b> of 7 face down</span></p>
+          <button class="playbar-go" type="button"><span class="playbar-go-disc"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7"/></svg></span>Lock in</button>
+        </section>
+        <section class="playbar" style="position: static; margin: 0" aria-label="State of play, someone else's turn">
+          <p class="playbar-facts"><span class="playbar-turn"><span aria-hidden="true">▶</span>Tosher&rsquo;s turn</span><span class="playbar-fact">Round <b>3</b></span><span class="playbar-fact"><b>4</b> of 7 face down</span></p>
+        </section>
+      </div>
+      <h3>Bands</h3>
+      <p class="muted">A long page takes turns between the page and the Vault, full width, so each part reads as its own room. A band is marked <code>data-scheme="dark"</code>; by night it is a step lighter than the page.</p>
+      <div class="sg-band"><h3>Steal their cards</h3><p>A band on the page.</p></div>
+      <div class="sg-band is-dark" data-scheme="dark"><h3>One turn</h3><p>A band in the Vault.</p></div>
     </section>
 
     <section aria-labelledby="sg-feedback">

@@ -103,7 +103,7 @@
   margin: var(--space-1) 0 var(--space-3);
   font-family: var(--font-text);
   font-size: clamp(34px, 7vw, 48px);
-  color: var(--accent);
+  color: var(--label);
 }
 .btl-copy { width: 100%; margin-bottom: var(--space-4); }
 
@@ -137,7 +137,7 @@
   color: var(--label-secondary);
   margin-bottom: var(--space-2);
 }
-.btl-clock { font-family: var(--font-text); font-variant-numeric: var(--numeric); color: var(--accent); }
+.btl-clock { font-family: var(--font-text); font-variant-numeric: var(--numeric); font-weight: 600; color: var(--label); }
 
 /* The rail. It empties left to right and turns as it runs out, which is the
    whole of the warning — there is no number that needs watching. */
@@ -151,11 +151,14 @@
 .btl-clock-run {
   height: 100%;
   width: 0;
-  background: var(--accent);
+  background: var(--label-secondary);
   transition: width var(--dur-base) linear, background 0.4s var(--ease-out);
 }
 
-.btl-card { padding: clamp(var(--space-5), 4vw, var(--space-6)); }
+/* The card being answered is a card: it wears the card shadow, heavy by
+   night, in place of the panel's own. It is the one thing on this screen
+   that stands up off the page. */
+.btl-card { padding: clamp(var(--space-5), 4vw, var(--space-6)); box-shadow: var(--shadow-card), var(--edge-light); }
 .btl-card-owner {
   margin: 0 0 var(--space-2);
   font-size: var(--text-caption);
@@ -207,14 +210,14 @@
   background: var(--bg-grouped);
 }
 .btl-mark.is-got { border-left-color: var(--success); }
-.btl-mark.is-close { border-left-color: var(--accent); }
+.btl-mark.is-close { border-left-color: var(--warning); }
 .btl-mark.is-some { border-left-color: var(--separator-strong); }
 .btl-mark.is-missed { border-left-color: var(--danger); }
 .btl-mark.is-yours { background: var(--accent-tint); }
 
 .btl-mark-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); }
 .btl-mark-who { font-weight: 600; color: var(--label); }
-.btl-mark-who i { font-style: normal; font-size: var(--text-caption); color: var(--accent); }
+.btl-mark-who i { font-style: normal; font-size: var(--text-caption); color: var(--label-secondary); }
 .btl-mark-score { font-family: var(--font-text); font-variant-numeric: var(--numeric); font-weight: 600; font-size: var(--text-title-2); color: var(--label); }
 .btl-mark-score small { font-size: var(--text-caption); color: var(--label-secondary); }
 .btl-mark-said { margin: var(--space-2) 0 var(--space-1); line-height: 1.45; }
@@ -307,7 +310,7 @@
 }
 .btl-choice-opt:hover:not(:disabled):not(.is-shut) {
   border-color: var(--separator-strong);
-  border-left-color: var(--accent);
+  border-left-color: var(--label-secondary);
 }
 .btl-choice-opt:disabled { cursor: default; }
 
@@ -348,7 +351,7 @@
 }
 .btl-board-row:last-child { border-bottom: 0; }
 .btl-board-place { font-family: var(--font-text); font-size: var(--text-caption); color: var(--label-secondary); }
-.btl-board-name i { font-style: normal; font-size: var(--text-caption); color: var(--accent); }
+.btl-board-name i { font-style: normal; font-size: var(--text-caption); color: var(--label-secondary); }
 .btl-board-row b { font-family: var(--font-text); color: var(--label); }
 .btl-board-row.is-yours { background: var(--accent-tint); }
 
@@ -362,7 +365,7 @@
   padding: 10px 14px;
   border: 1px solid var(--separator);
   border-radius: var(--radius-s);
-  background: var(--accent-tint);
+  background: var(--bg-elevated-2);
   color: var(--label-secondary);
   font-size: 14px;
   text-align: center;
@@ -383,7 +386,7 @@
 .btl-q-front { margin: 0 0 var(--space-2); color: var(--label); }
 .btl-q-options { list-style: none; margin: 0 0 var(--space-2); padding: 0; display: grid; gap: var(--space-1); color: var(--label-secondary); font-size: var(--text-subhead); }
 .btl-q-options b { display: inline-block; width: 1.4em; color: var(--separator-strong); font-family: var(--font-text); }
-.btl-q-answer summary { cursor: pointer; color: var(--accent); font-size: var(--text-subhead); }
+.btl-q-answer summary { cursor: pointer; color: var(--label); font-size: var(--text-subhead); text-decoration: underline; text-decoration-color: var(--label-tertiary); text-underline-offset: 3px; }
 .btl-q-answer p { margin: var(--space-2) 0 0; color: var(--success); }
 @media (max-width: 560px) {
   .btl-bank-tools { grid-template-columns: 1fr; }

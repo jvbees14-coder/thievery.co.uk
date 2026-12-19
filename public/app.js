@@ -616,6 +616,8 @@
   const ICONS = {
     share: '<path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12"/>',
     expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+    play: '<path d="M8.5 5.5v13l10-6.5z"/>',
   };
   const icon = (name) => `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${ICONS[name]}</svg>`;
 
@@ -1339,7 +1341,42 @@
             </div>
           </div>
         </div>
-      </div>`;
+      </div>
+      ${playBar()}`;
+  }
+
+  // --- the state of play -------------------------------------------------------
+  //
+  // One compact bar under the table: whose turn it is, the round, how much of
+  // your own hand is still hidden, and, when there is exactly one thing for you
+  // to do next, the button for it. The panel says what is happening in words;
+  // this is the glance. It is drawn after the panel, which settles ui.note.
+  // Not a live region: #announce already says every move out loud.
+  function playBar() {
+    const g = state.game;
+    const me = state.you.seat;
+    const own = g.seats[me];
+    if (!own) return '';
+    const down = own.cards.filter((c) => !c.faceUp).length;
+    const live = g.phase === 'play';
+    const turn = g.phase === 'arrange' ? (own.locked ? 'Waiting for the others' : 'Arrange your cards')
+      : g.phase === 'ended' ? 'Round over'
+      : g.turn === me ? 'Your turn' : `${possessive(g.names[g.turn])} turn`;
+    let go = null;
+    if (g.phase === 'arrange' && !own.locked) go = { action: 'lock', label: 'Lock in', icon: 'check' };
+    else if (g.phase === 'ended' && state.room.hostId === state.you.id) go = { action: 'new-round', label: 'Play again', icon: 'play' };
+    else if (live && ui.note && !ui.pu && g.turn === me && g.step === 'guess' && ui.note.seat !== me) {
+      go = { action: 'note-guess', label: 'Guess this card', icon: 'play' };
+    }
+    return `
+      <section class="playbar" aria-label="State of play">
+        <p class="playbar-facts">
+          <span class="playbar-turn">${live ? '<span aria-hidden="true">▶</span>' : ''}${esc(turn)}</span>
+          <span class="playbar-fact">Round <b>${esc(String(state.room.round || '–'))}</b></span>
+          <span class="playbar-fact"><b>${down}</b> of ${own.cards.length} face down</span>
+        </p>
+        ${go ? `<button class="playbar-go" type="button" data-action="${go.action}"><span class="playbar-go-disc">${icon(go.icon)}</span>${go.label}</button>` : ''}
+      </section>`;
   }
 
   function stepLabel(g) {
@@ -1902,16 +1939,14 @@
   }
 
   // The notebook, open at one card. It is reachable whosever turn it is —
-  // most of the reading happens while somebody else is thinking — so it says
-  // plainly whether a guess is available from here as well.
+  // most of the reading happens while somebody else is thinking — and when a
+  // guess is available from here, the bar under the table offers it.
   function notePanel() {
     const g = state.game;
     const { seat, idx } = ui.note;
     const card = g.seats[seat] && g.seats[seat].cards[idx];
     if (!card || card.faceUp) { ui.note = null; return ''; }
     const note = notesFor(seat, idx);
-    const myTurn = g.turn === state.you.seat && g.step === 'guess';
-    const mine = seat === state.you.seat;
     const gone = missesAt(seat, idx);
     const said = [
       note.no.length ? `Not ${note.no.map((r) => RANKS[r - 1]).join(', not ')}` : '',
@@ -1924,7 +1959,6 @@
       ${said.length ? `<p class="sub note-said">${esc(said.join(' · '))}</p>` : ''}
       ${gone.length ? `<p class="sub">The table has already heard it is not ${esc(gone.join(', not '))}.</p>` : ''}
       <div class="actions-row">
-        ${myTurn && !mine ? '<button class="btn primary" data-action="note-guess">Guess this card</button>' : ''}
         ${note.no.length || note.maybe.length ? '<button class="btn ghost" data-action="note-clear">Rub out</button>' : ''}
         <button class="btn ghost" data-action="note-close">Done</button>
       </div>`;
@@ -1956,7 +1990,6 @@
         <p class="sub">Drag your cards into ascending order. Two cards of the same rank can go either way round, and an ace may sit anywhere; the row refuses any position the rules do not allow. Everyone will see your colours, never your ranks.</p>
         ${shared}
         <div class="actions-row">
-          <button class="btn primary" data-action="lock">Lock in</button>
           <button class="btn ghost" data-action="reset-order">Reset</button>
         </div>`;
     }
@@ -1975,7 +2008,6 @@
         ${
           isHost
             ? `<div class="actions-row">
-                <button class="btn primary" data-action="new-round">Play again</button>
                 <button class="btn" data-action="to-lobby">Back to lobby</button>
               </div>`
             : `<p class="sub" style="text-align:center;margin-top:10px">Waiting for the host to deal again${DOTS}</p>`

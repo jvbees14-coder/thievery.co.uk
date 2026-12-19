@@ -22,7 +22,7 @@ textarea, select {
 textarea { resize: vertical; line-height: 1.5; }
 textarea::placeholder { color: var(--label-tertiary); }
 textarea:focus, select:focus, input:focus {
-  border-color: var(--accent);
+  border-color: var(--label-secondary);
   box-shadow: 0 0 0 3px var(--separator);
 }
 
@@ -36,10 +36,10 @@ textarea:focus, select:focus, input:focus {
 .hint { margin: 0; font-size: var(--text-footnote); color: var(--label-secondary); }
 .linkish {
   appearance: none; background: none; border: 0; padding: 0;
-  color: var(--accent); font: inherit; cursor: pointer; text-decoration: underline;
-  text-underline-offset: 3px; text-decoration-color: var(--separator-strong);
+  color: var(--label); font: inherit; cursor: pointer; text-decoration: underline;
+  text-underline-offset: 3px; text-decoration-color: var(--label-tertiary);
 }
-.linkish:hover { color: var(--accent-strong); }
+.linkish:hover { text-decoration-color: currentColor; }
 
 /* --- the door ------------------------------------------------------------- */
 
@@ -60,7 +60,7 @@ textarea:focus, select:focus, input:focus {
 }
 .door-foot { margin: var(--space-1) 0 0; text-align: center; font-size: var(--text-footnote); }
 .door-foot a { color: var(--label-tertiary); text-decoration: none; }
-.door-foot a:hover { color: var(--accent); }
+.door-foot a:hover { color: var(--label); }
 
 /* --- the room ------------------------------------------------------------- */
 
@@ -73,7 +73,7 @@ textarea:focus, select:focus, input:focus {
   font-family: var(--font-text); font-size: var(--text-caption); font-weight: 700; color: var(--label-tertiary);
   transition: color var(--dur-quick) var(--ease-out), background var(--dur-quick) var(--ease-out), border-color var(--dur-quick) var(--ease-out);
 }
-.fc-tab:hover { color: var(--label); background: var(--accent-tint); }
+.fc-tab:hover { color: var(--label); background: var(--fill); }
 .fc-tab.is-on { color: var(--accent); border-color: var(--separator-strong); background: var(--accent-tint); }
 .fc-tab-admin { color: var(--team-b); }
 .fc-tab-admin.is-on { color: var(--team-b); border-color: var(--team-b-edge); }
@@ -84,8 +84,8 @@ textarea:focus, select:focus, input:focus {
 @keyframes fcin { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
 .fc-h { font-family: var(--font-text); font-weight: 600; font-size: var(--text-title-2); color: var(--label); margin: 0 0 var(--space-2); }
-.fc-h3 { font-family: var(--font-text); font-weight: 600; font-size: var(--text-footnote); color: var(--accent); margin: var(--space-5) 0 var(--space-3); display: flex; align-items: baseline; gap: var(--space-3); }
-.fc-h4 { font-family: var(--font-text); font-weight: 600; font-size: var(--text-caption); color: var(--accent); margin: var(--space-5) 0 var(--space-2); }
+.fc-h3 { font-family: var(--font-text); font-weight: 600; font-size: var(--text-footnote); color: var(--label-secondary); margin: var(--space-5) 0 var(--space-3); display: flex; align-items: baseline; gap: var(--space-3); }
+.fc-h4 { font-family: var(--font-text); font-weight: 600; font-size: var(--text-caption); color: var(--label-secondary); margin: var(--space-5) 0 var(--space-2); }
 .fc-lede { margin: 0 0 var(--space-5); color: var(--label-secondary); max-width: 62ch; }
 .fc-note { margin: var(--space-3) 0 0; font-size: var(--text-footnote); color: var(--label-tertiary); line-height: 1.5; }
 .fc-tally { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--label-tertiary); letter-spacing: 0; text-transform: none; }
@@ -93,11 +93,12 @@ textarea:focus, select:focus, input:focus {
 
 /* --- the strip of numbers ------------------------------------------------- */
 
-/* What is due today: one line and one button, above the figures. */
+/* What is due today: one line and one button, above the figures. The button
+   is the brass; the strip itself is only a step lighter than the page. */
 .fc-review {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3);
   margin-bottom: var(--space-4); padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--accent-edge); border-radius: var(--radius-l); background: var(--accent-tint);
+  border: 1px solid var(--separator); border-radius: var(--radius-l); background: var(--bg-elevated-2);
 }
 .fc-review[hidden] { display: none; }
 .fc-review p { margin: 0; color: var(--label); }
@@ -162,7 +163,7 @@ textarea:focus, select:focus, input:focus {
   padding: 15px 16px 13px; border-radius: 5px; cursor: pointer;
   background: var(--bg-elevated);
   border: 1px solid var(--separator);
-  box-shadow: 0 10px 26px var(--shadow-color);
+  box-shadow: var(--shadow-card);
   transition: border-color var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
 }
 .fc-face::before {
@@ -177,7 +178,7 @@ textarea:focus, select:focus, input:focus {
 .fc-rarity {
   font-family: var(--font-text); font-size: var(--text-caption); font-weight: 700; color: var(--r-ink);
 }
-.fc-worth { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--accent); white-space: nowrap; }
+.fc-worth { font-family: var(--font-text); font-variant-numeric: var(--numeric); font-size: var(--text-caption); font-weight: 600; color: var(--label-secondary); white-space: nowrap; }
 .fc-title { font-family: var(--font-display); font-size: var(--text-subhead); color: var(--r-ink); margin: 0; }
 .fc-text { margin: 0; font-size: var(--text-callout); line-height: 1.45; color: var(--label); flex: 1; overflow: hidden; }
 .fc-back .fc-text { color: var(--label-secondary); font-size: var(--text-subhead); }
@@ -185,7 +186,7 @@ textarea:focus, select:focus, input:focus {
 .fc-flavour { margin: 0; font-size: var(--text-caption); color: var(--r-ink); font-style: italic; opacity: 0.85; }
 .fc-cardfoot {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  padding-top: 9px; border-top: 1px solid var(--accent-tint);
+  padding-top: 9px; border-top: 1px solid var(--separator);
   font-family: var(--font-mono); font-size: var(--text-caption); color: var(--label-tertiary);
 }
 .fc-cardfoot .fc-sep { opacity: 0.4; }
@@ -200,7 +201,7 @@ textarea:focus, select:focus, input:focus {
   font-family: var(--font-text); font-size: var(--text-caption); font-weight: 700;
   transition: color var(--dur-quick) var(--ease-out), border-color var(--dur-quick) var(--ease-out), background var(--dur-quick) var(--ease-out);
 }
-.fc-op:hover { color: var(--label); border-color: var(--separator-strong); background: var(--accent-tint); }
+.fc-op:hover { color: var(--label); border-color: var(--separator-strong); background: var(--fill); }
 .fc-op.danger:hover { color: var(--danger); border-color: var(--danger-edge); background: var(--danger-tint); }
 .fc-op.on { color: var(--success); border-color: var(--success-edge); }
 .fc-card.is-pooled .fc-face { border-color: var(--success-edge); }
@@ -220,7 +221,7 @@ textarea:focus, select:focus, input:focus {
   border: 1px solid var(--separator);
 }
 .fc-meter { display: flex; align-items: center; gap: var(--space-4); margin-bottom: var(--space-4); }
-.fc-meter-track { flex: 1; height: 7px; border-radius: var(--radius-pill); background: var(--fill-strong); overflow: hidden; border: 1px solid var(--accent-tint); }
+.fc-meter-track { flex: 1; height: 7px; border-radius: var(--radius-pill); background: var(--fill-strong); overflow: hidden; border: 1px solid var(--separator); }
 .fc-meter-fill {
   height: 100%; width: 0%; border-radius: var(--radius-pill);
   background: linear-gradient(90deg, var(--stock-red) 0%, var(--accent) 55%, var(--accent-strong) 100%);
@@ -308,7 +309,7 @@ textarea:focus, select:focus, input:focus {
 .fc-offer-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
 .fc-offer-front { font-size: var(--text-subhead); color: var(--label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fc-offer-meta { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--label-tertiary); }
-.fc-offer-worth { font-family: var(--font-mono); font-size: var(--text-footnote); color: var(--accent); white-space: nowrap; }
+.fc-offer-worth { font-family: var(--font-text); font-variant-numeric: var(--numeric); font-size: var(--text-footnote); font-weight: 600; color: var(--label-secondary); white-space: nowrap; }
 
 .fc-trades { display: flex; flex-direction: column; gap: var(--space-3); }
 .fc-trade {
@@ -367,13 +368,13 @@ textarea:focus, select:focus, input:focus {
   color: var(--label); font: inherit;
   transition: border-color var(--dur-quick) var(--ease-out), background var(--dur-quick) var(--ease-out);
 }
-.fc-acct:hover { border-color: var(--separator-strong); background: var(--accent-tint); }
+.fc-acct:hover { border-color: var(--separator-strong); background: var(--bg-elevated-2); }
 .fc-acct.is-admin { border-color: var(--team-b-edge); }
 .fc-acct.is-off { opacity: 0.5; }
 .fc-acct-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .fc-acct-name { font-size: var(--text-subhead); color: var(--label); }
 .fc-acct-meta { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--label-tertiary); }
-.fc-acct-worth { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--accent); text-align: right; white-space: nowrap; }
+.fc-acct-worth { font-family: var(--font-text); font-variant-numeric: var(--numeric); font-size: var(--text-caption); font-weight: 600; color: var(--label-secondary); text-align: right; white-space: nowrap; }
 .fc-mythic-result {
   margin-top: var(--space-4); padding: var(--space-4) var(--space-4); border-radius: var(--radius-s);
   background: var(--bg-grouped); border: 1px solid var(--team-b-edge);
@@ -391,7 +392,7 @@ textarea:focus, select:focus, input:focus {
   position: relative; width: min(100%, 560px); max-height: 86vh; overflow-y: auto;
   padding: var(--space-6) var(--space-6) var(--space-6); border-radius: var(--radius-s);
   background: var(--bg-elevated);
-  border: 1px solid var(--separator-strong); box-shadow: var(--shadow-3);
+  border: 1px solid var(--separator-strong); box-shadow: var(--edge-light);
 }
 .fc-modal-x {
   position: absolute; right: 12px; top: 10px; appearance: none; background: none; border: 0;
@@ -419,7 +420,7 @@ textarea:focus, select:focus, input:focus {
   width: min(100%, 420px); padding: var(--space-5) var(--space-5) var(--space-5); border-radius: var(--radius-s);
   background: var(--bg-elevated);
   border: 1px solid var(--danger-edge);
-  box-shadow: var(--shadow-3);
+  box-shadow: var(--edge-light);
 }
 .fc-confirm-box h3 {
   margin: 0 0 var(--space-3); font-family: var(--font-text); font-weight: 600; font-size: var(--text-title-3); color: var(--label);
@@ -574,9 +575,9 @@ textarea:focus, select:focus, input:focus {
 .fc-deck-new { display: flex; gap: var(--space-3); margin: 0 0 var(--space-5); max-width: 560px; }
 .fc-deck-new input { flex: 1; }
 .fc-decks { display: flex; flex-direction: column; gap: var(--space-3); max-width: 760px; }
-.fc-deck { border: 1px solid var(--separator); border-radius: var(--radius-s); padding: var(--space-3) var(--space-4) var(--space-3); background: rgba(16, 19, 29, 0.6); }
+.fc-deck { border: 1px solid var(--separator); border-radius: var(--radius-s); padding: var(--space-3) var(--space-4) var(--space-3); background: var(--bg-grouped); }
 .fc-deck-row { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; padding: var(--space-2) 0; }
-.fc-deck-row.is-sub { padding-left: var(--space-5); border-top: 1px solid var(--accent-tint); }
+.fc-deck-row.is-sub { padding-left: var(--space-5); border-top: 1px solid var(--separator); }
 .fc-deck-row.is-sub .fc-deck-name::before { content: "› "; color: var(--label-tertiary); }
 .fc-deck-name { font-weight: 600; color: var(--label); }
 .fc-deck-row.is-sub .fc-deck-name { font-weight: 400; color: var(--label); }
@@ -585,7 +586,7 @@ textarea:focus, select:focus, input:focus {
 .fc-op.is-off { opacity: 0.45; cursor: default; }
 .fc-sub-new { display: flex; gap: var(--space-2); margin: var(--space-2) 0 0 var(--space-5); }
 .fc-sub-new input { flex: 1; max-width: 320px; padding: var(--space-2) var(--space-3); }
-.fc-deck-tag { color: var(--accent); }
+.fc-deck-tag { color: var(--label-secondary); }
 @media (max-width: 560px) {
   .fc-deck-new, .fc-sub-new { flex-direction: column; }
   .fc-deck-acts { margin-left: 0; }

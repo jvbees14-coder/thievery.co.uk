@@ -85,6 +85,12 @@
       ${note ? `<i>${esc(note)}</i>` : ''}
     </div>`;
   }
+  // A row of figures is a row of touching tiles that take turns between the
+  // page and the Vault by night, so every other one is marked dark (menu.css).
+  function tiles(list) {
+    return list.filter(Boolean).map((html, i) => i % 2 ? html
+      : html.replace('<div class="menu-figure">', '<div class="menu-figure" data-scheme="dark">')).join('');
+  }
 
   // --- drawing ---------------------------------------------------------------
 
@@ -180,14 +186,14 @@
       ? `Counting since ${new Date(play.first).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.`
       : 'Nothing yet. Play a game of Thievery and this fills in.';
 
-    $('#stats-figures').innerHTML = [
+    $('#stats-figures').innerHTML = tiles([
       figure(play.rounds.toLocaleString('en-GB'), 'Rounds played'),
       figure(play.wins.toLocaleString('en-GB'), 'Rounds won'),
       figure(percent(play.rate, play.rounds), 'Win rate'),
       figure(play.best.toLocaleString('en-GB'), 'Best run', play.streak ? `${play.streak} on the go` : 'no run going'),
       figure(play.tables.toLocaleString('en-GB'), 'Tables sat at'),
       figure(collection.worth.toLocaleString('en-GB'), 'Collection worth', plural(collection.count, 'card', 'cards')),
-    ].join('');
+    ]);
 
     renderModes(play);
     renderBattle(battle);
@@ -235,13 +241,13 @@
   // The battle room's record: the figures, which deck you are best at, and
   // every deck you have been dealt from.
   function renderBattle(b) {
-    $('#battle-figures').innerHTML = [
+    $('#battle-figures').innerHTML = tiles([
       figure(b.matches.toLocaleString('en-GB'), 'Matches', `${plural(b.solo, 'on your own', 'on your own')}`),
       figure(b.cards.toLocaleString('en-GB'), 'Cards answered'),
       figure(b.cards ? Math.round(b.average).toLocaleString('en-GB') : '—', 'Average mark', 'out of 100'),
       figure(percent(b.duelRate, b.duels), 'Duels won', plural(b.duels, 'duel', 'duels')),
       figure(b.cards ? b.best.toLocaleString('en-GB') : '—', 'Best card'),
-    ].join('');
+    ]);
 
     $('#battle-best').textContent = b.bestDeck
       ? `Your best deck is ${b.bestDeck.name}, at ${Math.round(b.bestDeck.average)} out of 100 on average.`
@@ -265,14 +271,14 @@
   // Switchhead's record. First and last are the two ends worth a figure each;
   // the table size says what they were won against.
   function renderSwitchhead(sh) {
-    $('#switchhead-figures').innerHTML = [
+    $('#switchhead-figures').innerHTML = tiles([
       figure(sh.games.toLocaleString('en-GB'), 'Games played'),
       figure(sh.wins.toLocaleString('en-GB'), 'Out first', percent(sh.winRate, sh.games)),
       figure(sh.heads.toLocaleString('en-GB'), 'The Switchhead', percent(sh.headRate, sh.games)),
       figure(sh.best.toLocaleString('en-GB'), 'Best run', sh.streak ? `${sh.streak} without being it` : 'games without being it'),
       figure(sh.pickups.toLocaleString('en-GB'), 'Piles picked up'),
       figure(sh.burns.toLocaleString('en-GB'), 'Piles burnt'),
-    ].join('');
+    ]);
     $('#switchhead-note').textContent = sh.games
       ? `At tables of ${(sh.seats / sh.games).toFixed(1)} players on average. The goal turned over ${plural(sh.flips, 'time', 'times')} across them.`
       : 'Nothing yet.';
@@ -281,13 +287,13 @@
   // Lockup's record. The best wave is the figure; the rooms say where.
   const LOCKUP_ROOMS = { corridor: 'the Corridor', spiral: 'the Spiral', fork: 'the Fork' };
   function renderLockup(lk) {
-    $('#lockup-figures').innerHTML = [
+    $('#lockup-figures').innerHTML = tiles([
       figure(lk.games.toLocaleString('en-GB'), 'Games played'),
       figure(lk.best.toLocaleString('en-GB'), 'Best wave', lk.best > 30 ? 'playing on past thirty' : 'of thirty'),
       figure(lk.wins.toLocaleString('en-GB'), 'Vaults held', percent(lk.winRate, lk.games)),
       figure(lk.stopped.toLocaleString('en-GB'), 'Thieves stopped'),
       figure(lk.dailies.toLocaleString('en-GB'), 'Daily tables'),
-    ].join('');
+    ]);
     const rooms = Object.entries(lk.rooms || {}).filter(([id]) => LOCKUP_ROOMS[id]).map(([id, r]) => `wave ${r.best} in ${LOCKUP_ROOMS[id]}`);
     $('#lockup-note').textContent = lk.games ? (rooms.length ? `Best by room: ${rooms.join(', ')}.` : 'Finish a game signed in and the rooms are listed here.') : 'Nothing yet.';
   }
@@ -295,12 +301,12 @@
   // Pocket Universe's record: the daily puzzle's streak, and races in shared rooms.
   function renderUniverse(u) {
     if (!u) return;
-    $('#universe-figures').innerHTML = [
+    $('#universe-figures').innerHTML = tiles([
       figure(u.solved.toLocaleString('en-GB'), 'Puzzles solved'),
       figure(u.streak.toLocaleString('en-GB'), 'Streak', u.best ? `best ${u.best}` : ''),
       figure(u.solved ? u.average.toFixed(1) : '–', 'Moves per solve'),
       figure(u.races.toLocaleString('en-GB'), 'Races', u.races ? `${plural(u.raceWins, 'win', 'wins')}` : ''),
-    ].join('');
+    ]);
     $('#universe-note').textContent = u.solved || u.races
       ? 'Every solve here was played back by the server before it counted.'
       : 'Nothing yet. Solve the daily puzzle while signed in and this fills in.';
