@@ -24,7 +24,8 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
-    for (const key of await caches.keys()) if (key !== VERSION) await caches.delete(key);
+    // Several toys share thievery.co.uk, so only this toy's own old caches go.
+    for (const key of await caches.keys()) if (key.startsWith('gerrymander-') && key !== VERSION) await caches.delete(key);
     await self.clients.claim();
   })());
 });

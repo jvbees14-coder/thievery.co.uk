@@ -9,7 +9,8 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      // Several toys share thievery.co.uk, so only this toy's own old caches go.
+      .then(keys => Promise.all(keys.filter(k => k.startsWith('falling-sand-') && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
