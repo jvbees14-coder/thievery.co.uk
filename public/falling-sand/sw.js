@@ -1,5 +1,5 @@
 // Offline support: try the network first (so updates show up), fall back to the cache when offline.
-const CACHE = 'falling-sand-v3';
+const CACHE = 'falling-sand-v4';
 const CORE = ['./', './index.html', './sim.js', './daily.js', './worker.js', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {

@@ -34,25 +34,25 @@ const AMBIENT = 20;
    Temperatures in °C. */
 const DEFS = [
   { key: 'empty', name: 'Air', color: 0x0c0e14, kind: K_GAS, dens: 1.2, cond: 0.015, cap: 1, t0: AMBIENT },
-  { key: 'sand', name: 'Sand', color: 0xe0bf7a, kind: K_POWDER, dens: 2650, cond: 0.05, cap: 1.2, t0: AMBIENT, glass: 1000 },
-  { key: 'water', name: 'Water', color: 0x2f7fe0, kind: K_LIQUID, dens: 1000, cond: 0.12, cap: 4, t0: AMBIENT, disp: 5, freeze: 0, boil: 100 },
+  { key: 'sand', name: 'Sand', color: 0xe0bf7a, kind: K_POWDER, dens: 2650, cond: 0.05, cap: 1.2, t0: AMBIENT, glass: 1000, vt: 4, flut: 0.02 },
+  { key: 'water', name: 'Water', color: 0x2f7fe0, kind: K_LIQUID, dens: 1000, cond: 0.12, cap: 4, t0: AMBIENT, disp: 5, freeze: 0, boil: 100, vt: 3, flut: 0.04 },
   { key: 'stone', name: 'Stone', color: 0x7b7f88, kind: K_STATIC, dens: 2600, cond: 0.02, cap: 2, t0: AMBIENT, melt: 1250 },
   { key: 'wood', name: 'Wood', color: 0x8a5a33, kind: K_STATIC, dens: 600, cond: 0.025, cap: 1.6, t0: AMBIENT, ign: 300, burn: 0.12, eat: 0.006 },
   { key: 'fire', name: 'Fire', color: 0xff8a2a, kind: K_GAS, dens: 0.3, cond: 0.2, cap: 1, t0: 900 },
   { key: 'smoke', name: 'Smoke', color: 0x55585f, kind: K_GAS, dens: 1.0, cond: 0.02, cap: 1, t0: 120 },
   { key: 'steam', name: 'Steam', color: 0xc9d6e6, kind: K_GAS, dens: 0.6, cond: 0.04, cap: 1, t0: 110, condense: 100 },
-  { key: 'lava', name: 'Lava', color: 0x3a2a26, kind: K_LIQUID, dens: 2600, cond: 0.03, cap: 2.5, t0: 1200, disp: 2, visc: 0.5, solid: 700 },
-  { key: 'ice', name: 'Ice', color: 0xa9dcf2, kind: K_POWDER, dens: 917, cond: 0.15, cap: 2, t0: -15, noslide: true, melt: 0 },
-  { key: 'salt', name: 'Salt', color: 0xeeeef0, kind: K_POWDER, dens: 2160, cond: 0.06, cap: 1.2, t0: AMBIENT },
-  { key: 'brine', name: 'Salt water', color: 0x3a8fb4, kind: K_LIQUID, dens: 1030, cond: 0.12, cap: 3.9, t0: AMBIENT, disp: 5, freeze: -21, boil: 105 },
-  { key: 'acid', name: 'Acid', color: 0x9be84a, kind: K_LIQUID, dens: 1220, cond: 0.1, cap: 3, t0: AMBIENT, disp: 3 },
-  { key: 'oil', name: 'Oil', color: 0x5b3d1c, kind: K_LIQUID, dens: 870, cond: 0.05, cap: 2, t0: AMBIENT, disp: 3, ign: 250, burn: 0.35, eat: 0.05 },
+  { key: 'lava', name: 'Lava', color: 0x3a2a26, kind: K_LIQUID, dens: 2600, cond: 0.03, cap: 2.5, t0: 1200, disp: 2, visc: 0.5, solid: 700, vt: 3.5, flut: 0 },
+  { key: 'ice', name: 'Ice', color: 0xa9dcf2, kind: K_POWDER, dens: 917, cond: 0.15, cap: 2, t0: -15, noslide: true, melt: 0, vt: 3, flut: 0.02 },
+  { key: 'salt', name: 'Salt', color: 0xeeeef0, kind: K_POWDER, dens: 2160, cond: 0.06, cap: 1.2, t0: AMBIENT, vt: 3.5, flut: 0.03 },
+  { key: 'brine', name: 'Salt water', color: 0x3a8fb4, kind: K_LIQUID, dens: 1030, cond: 0.12, cap: 3.9, t0: AMBIENT, disp: 5, freeze: -21, boil: 105, vt: 3, flut: 0.04 },
+  { key: 'acid', name: 'Acid', color: 0x9be84a, kind: K_LIQUID, dens: 1220, cond: 0.1, cap: 3, t0: AMBIENT, disp: 3, vt: 3, flut: 0.04 },
+  { key: 'oil', name: 'Oil', color: 0x5b3d1c, kind: K_LIQUID, dens: 870, cond: 0.05, cap: 2, t0: AMBIENT, disp: 3, ign: 250, burn: 0.35, eat: 0.05, vt: 2.6, flut: 0.05 },
   { key: 'plant', name: 'Plant', color: 0x3fa34d, kind: K_STATIC, dens: 700, cond: 0.05, cap: 3, t0: AMBIENT, ign: 350, burn: 0.2, eat: 0.03 },
-  { key: 'seed', name: 'Seed', color: 0xc9a15a, kind: K_POWDER, dens: 1100, cond: 0.05, cap: 1.5, t0: AMBIENT, ign: 300, burn: 0.2, eat: 0.12 },
+  { key: 'seed', name: 'Seed', color: 0xc9a15a, kind: K_POWDER, dens: 1100, cond: 0.05, cap: 1.5, t0: AMBIENT, ign: 300, burn: 0.2, eat: 0.12, vt: 1.8, flut: 0.25 },
   { key: 'metal', name: 'Metal', color: 0x9aa3ad, kind: K_STATIC, dens: 7870, cond: 0.24, cap: 1.2, t0: AMBIENT },
-  { key: 'rust', name: 'Rust', color: 0x9c4a22, kind: K_POWDER, dens: 5240, cond: 0.05, cap: 1.2, t0: AMBIENT },
+  { key: 'rust', name: 'Rust', color: 0x9c4a22, kind: K_POWDER, dens: 5240, cond: 0.05, cap: 1.2, t0: AMBIENT, vt: 4.6, flut: 0.01 },
   { key: 'glass', name: 'Glass', color: 0xa6d8d4, kind: K_STATIC, dens: 2500, cond: 0.04, cap: 1.5, t0: AMBIENT },
-  { key: 'gunpowder', name: 'Gunpowder', color: 0x3b3b40, kind: K_POWDER, dens: 1700, cond: 0.05, cap: 1.2, t0: AMBIENT, ign: 280 },
+  { key: 'gunpowder', name: 'Gunpowder', color: 0x3b3b40, kind: K_POWDER, dens: 1700, cond: 0.05, cap: 1.2, t0: AMBIENT, ign: 280, vt: 3.2, flut: 0.03 },
   { key: 'clone', name: 'Clone', color: 0xd6b23a, kind: K_STATIC, dens: 0, cond: 0, cap: 1, t0: AMBIENT },
   { key: 'void', name: 'Void', color: 0x2a1240, kind: K_STATIC, dens: 0, cond: 0, cap: 1, t0: AMBIENT },
 ];
@@ -61,12 +61,21 @@ const DEFS = [
 const KIND = new Uint8Array(NTYPES), DENS = new Float32Array(NTYPES), COND = new Float32Array(NTYPES),
   ICAP = new Float32Array(NTYPES), T0 = new Float32Array(NTYPES), IGN = new Float32Array(NTYPES),
   BURN = new Float32Array(NTYPES), EAT = new Float32Array(NTYPES), DISP = new Uint8Array(NTYPES),
-  SLIDE = new Uint8Array(NTYPES), RELAX = new Float32Array(NTYPES), ACIDP = new Float32Array(NTYPES);
+  SLIDE = new Uint8Array(NTYPES), RELAX = new Float32Array(NTYPES), ACIDP = new Float32Array(NTYPES),
+  VT = new Float32Array(NTYPES), FLUT = new Float32Array(NTYPES);
 DEFS.forEach((d, t) => {
   KIND[t] = d.kind; DENS[t] = d.dens; COND[t] = d.cond; ICAP[t] = 1 / d.cap; T0[t] = d.t0;
   IGN[t] = d.ign || 1e9; BURN[t] = d.burn || 0; EAT[t] = d.eat || 0; DISP[t] = d.disp || 0;
   SLIDE[t] = d.kind === K_POWDER && !d.noslide ? 1 : 0;
+  VT[t] = d.vt || 1; FLUT[t] = d.flut || 0;
 });
+/* Falling through air. A falling cell keeps its speed (vel, cells per tick)
+   from tick to tick. Gravity adds G each tick, less quadratic air drag, so the
+   speed levels off at the element's terminal speed VT: v += G(1 - (v/VT)²).
+   A drop starts at 1 cell per tick. Dense, compact grains (rust, sand) end up
+   fastest; light, flat seeds slowest. FLUT is the chance per tick that a
+   falling cell is knocked one cell sideways by the air it pushes through. */
+const G = 0.12, V0 = 1;
 // Air and the gases lose heat to the world beyond the box; nothing else does.
 RELAX[EMPTY] = 0.02; RELAX[SMOKE] = 0.02; RELAX[STEAM] = 0.0035;
 // How readily acid dissolves each thing per contact (glass, its own kind and the waters: never).
@@ -124,7 +133,7 @@ function heatIndex(T) { return T < AMBIENT ? Math.max(0, ((T + 100) * 128 / 120)
 /* ================= The engine ================= */
 function createEngine(post) {
   let w = 0, h = 0, n = 0;
-  let type, temp, life, shade, stamp, fixed;
+  let type, temp, life, shade, stamp, fixed, vel;
   let tick = 0, st = 1;
   const counts = new Uint32Array(NTYPES);
   const firstRow = new Int32Array(NTYPES);
@@ -134,7 +143,7 @@ function createEngine(post) {
   function alloc(W, H) {
     w = W; h = H; n = w * h;
     type = new Uint8Array(n); temp = new Float32Array(n).fill(AMBIENT); life = new Uint8Array(n);
-    shade = new Uint8Array(n); stamp = new Uint8Array(n); fixed = new Uint8Array(n);
+    shade = new Uint8Array(n); stamp = new Uint8Array(n); fixed = new Uint8Array(n); vel = new Float32Array(n);
     for (let i = 0; i < n; i++) shade[i] = (rnd() * SHADES) | 0;
     tick = 0;
   }
@@ -146,7 +155,7 @@ function createEngine(post) {
   }
   // Turn cell i into t, with t's starting temperature unless one is given.
   function become(i, t, T) {
-    type[i] = t; life[i] = lifeFor(t);
+    type[i] = t; life[i] = lifeFor(t); vel[i] = 0;
     if (T !== undefined) temp[i] = T;
     stamp[i] = st;
   }
@@ -155,6 +164,7 @@ function createEngine(post) {
     const T = temp[i]; temp[i] = temp[j]; temp[j] = T;
     const l = life[i]; life[i] = life[j]; life[j] = l;
     const s = shade[i]; shade[i] = shade[j]; shade[j] = s;
+    const v = vel[i]; vel[i] = vel[j]; vel[j] = v;
     stamp[i] = st; stamp[j] = st;
   }
 
@@ -173,16 +183,64 @@ function createEngine(post) {
     if (kt === K_GAS && ku === K_POWDER) return false;
     if (down ? DENS[u] < DENS[t] : DENS[u] > DENS[t]) {
       // Sinking through a liquid is slower than falling through air.
-      if (rnd() < (ku === K_GAS ? 0.95 : 0.45)) { swap(i, j); return true; }
+      if (rnd() < (ku === K_GAS ? 0.95 : 0.45)) { swap(i, j); vel[i] = 0; vel[j] = 0; return true; }
     }
     return false;
   }
 
+  /* Fall straight down as far as this tick's speed allows. Returns where the
+     cell ended up, or -1 if it couldn't fall at all. vel is non-zero only
+     while a cell is in free fall. Free fall is only through air; dropping
+     into a liquid or a gas goes one cell at a time through tryMove and stops
+     the fall (their drag is far higher). A cell that catches up with one
+     falling more slowly below it slows to that speed rather than landing on
+     it. On landing, the speed it hit with is left in landSpeed, so the
+     caller can turn it sideways: grains tumble on, drops splash. */
+  let landSpeed = 0;
+  function fall(i, x, y, t) {
+    landSpeed = 0;
+    let v = vel[i] < V0 ? V0 : vel[i];
+    let steps = v | 0;
+    if (rnd() < v - steps) steps++;
+    let cur = i, cy = y, moved = 0;
+    while (moved < steps && cy + 1 < h) {
+      const j = cur + w;
+      if (type[j] === EMPTY) { swap(cur, j); cur = j; cy++; moved++; continue; }
+      if (moved === 0 && tryMove(cur, j, t, true)) { vel[i] = 0; vel[j] = 0; return j; }
+      break;
+    }
+    if (moved === 0 && (cy + 1 >= h || vel[cur + w] === 0)) { vel[i] = 0; return -1; }
+    const below = cur + w;
+    if (cy + 1 < h && type[below] !== EMPTY) {
+      if (vel[below] > 0) { if (v > vel[below]) v = vel[below]; }   // still falling, behind a slower one
+      else { vel[cur] = 0; landSpeed = v; return cur; }              // landed
+    }
+    if (cy + 1 >= h) { vel[cur] = 0; landSpeed = v; return cur; }
+    // Still in the air: accelerate toward the terminal speed and maybe drift.
+    const vt = VT[t];
+    v += G * (1 - (v * v) / (vt * vt));
+    vel[cur] = v;
+    if (FLUT[t] && rnd() < FLUT[t]) {
+      const d = rnd() < 0.5 ? -1 : 1, xx = cur - cy * w + d;
+      if (xx >= 0 && xx < w && type[cur + d] === EMPTY) { swap(cur, cur + d); cur += d; }
+    }
+    return cur;
+  }
+
   function movePowder(i, x, y, t) {
-    if (y + 1 >= h) return;
-    const j = i + w;
-    if (tryMove(i, j, t, true)) return;
+    if (y + 1 >= h) { vel[i] = 0; return; }
+    const k = fall(i, x, y, t);
+    if (k >= 0) {
+      // A grain that hits the heap at speed tumbles on down its side.
+      if (landSpeed >= 2 && SLIDE[t]) slide(k, k % w, t);
+      return;
+    }
     if (!SLIDE[t]) return;
+    slide(i, x, t);
+  }
+  function slide(i, x, t) {
+    const j = i + w;
+    if (j >= n) return;
     const d = rnd() < 0.5 ? -1 : 1;
     if (x + d >= 0 && x + d < w && tryMove(i, j + d, t, true, true)) return;
     if (x - d >= 0 && x - d < w) tryMove(i, j - d, t, true, true);
@@ -191,13 +249,21 @@ function createEngine(post) {
   function moveLiquid(i, x, y, t) {
     if (t === LAVA && rnd() > 0.5) return;   // lava is thick: it moves on about half of ticks
     if (y + 1 < h) {
+      const k = fall(i, x, y, t);
+      if (k >= 0) {
+        // A drop that lands fast splashes: it carries on sideways this tick.
+        if (landSpeed >= 2) spread(k, k % w, (k / w) | 0, t);
+        return;
+      }
       const j = i + w;
-      if (tryMove(i, j, t, true)) return;
       const d = rnd() < 0.5 ? -1 : 1;
       if (x + d >= 0 && x + d < w && tryMove(i, j + d, t, true, true)) return;
       if (x - d >= 0 && x - d < w && tryMove(i, j - d, t, true, true)) return;
     }
-    // Spread sideways, as far as DISP cells, through air or gas.
+    spread(i, x, y, t);
+  }
+  // Spread sideways, as far as DISP cells, through air or gas.
+  function spread(i, x, y, t) {
     let d = rnd() < 0.5 ? -1 : 1;
     for (let pass = 0; pass < 2; pass++, d = -d) {
       let to = -1;
@@ -456,7 +522,7 @@ function createEngine(post) {
     else if (k === K_GAS) moveGas(i, x, y, t);
   }
   function lick(j) { const u = type[j]; if (IGN[u] < 1e9) { if (temp[j] < 900) temp[j] += 30; return 1; } return 0; }
-  function eatVoid(j) { const u = type[j]; if (u !== EMPTY && u !== VOID && u !== CLONE) { type[j] = EMPTY; life[j] = 0; temp[j] = AMBIENT; } }
+  function eatVoid(j) { const u = type[j]; if (u !== EMPTY && u !== VOID && u !== CLONE) { type[j] = EMPTY; life[j] = 0; temp[j] = AMBIENT; vel[j] = 0; } }
 
   // A fuel above its ignition point burns only where it touches air: it
   // throws flame into the air and keeps itself hot, and is slowly used up.
@@ -530,7 +596,7 @@ function createEngine(post) {
       if (dx * dx + dy * dy > r2) continue;
       const i = y * w + x, cur = type[i];
       if (el === ERASE) {
-        if (cur !== EMPTY && !fixed[i]) { type[i] = EMPTY; life[i] = 0; temp[i] = AMBIENT; }
+        if (cur !== EMPTY && !fixed[i]) { type[i] = EMPTY; life[i] = 0; temp[i] = AMBIENT; vel[i] = 0; }
         continue;
       }
       // The heat brushes count one grain for every eight cells they touch, so
@@ -543,7 +609,7 @@ function createEngine(post) {
       // straight through anything loose (to wall off water, say).
       const ok = cur === EMPTY || (!challengeMode && solid && KIND[cur] !== K_STATIC) || (!challengeMode && KIND[cur] === K_GAS && el !== cur);
       if (!ok || rnd() >= spray) continue;
-      type[i] = el; temp[i] = T0[el]; life[i] = lifeFor(el); shade[i] = (rnd() * SHADES) | 0; fixed[i] = 0;
+      type[i] = el; temp[i] = T0[el]; life[i] = lifeFor(el); shade[i] = (rnd() * SHADES) | 0; fixed[i] = 0; vel[i] = 0;
       used.n++;
     }
   }
@@ -623,6 +689,7 @@ function createEngine(post) {
       }
       case 'clear': {
         for (let i = 0; i < n; i++) if (!fixed[i]) { type[i] = EMPTY; life[i] = 0; }
+        vel.fill(0);
         temp.fill(AMBIENT);
         break;
       }
