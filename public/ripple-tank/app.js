@@ -1164,10 +1164,12 @@ function autoExpose(res) {
   exposurePending = false;
   const amps = res.map(r => Math.sqrt(2 * Math.max(r.I, 0))).sort((a, b) => a - b);
   if (!amps.length) return;
-  const P = Math.max(amps[Math.floor(amps.length * 0.8)], 0.004);
-  const g = clamp(1.2 / P, 1.2, 80), ig = clamp(1.5 / P, 1.5, 90);
-  sim.gain += (g - sim.gain) * 0.15;
-  sim.igain += (ig - sim.igain) * 0.15;
+  const P = Math.max(amps[Math.floor(amps.length * 0.8)], 0.02);
+  const g = clamp(0.8 / P, 1, 30), ig = clamp(1.5 / P, 1.5, 60);
+  // Darken quickly, brighten slowly: a calm tank never winds the gain up so
+  // far that the first ripples flare in, and big waves never blow out.
+  sim.gain += (g - sim.gain) * (g > sim.gain ? 0.03 : 0.2);
+  sim.igain += (ig - sim.igain) * (ig > sim.igain ? 0.03 : 0.2);
 }
 
 /* ================= Main loop ================= */

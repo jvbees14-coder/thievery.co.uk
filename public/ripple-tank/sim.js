@@ -108,10 +108,12 @@ uniform float uIGain;
 uniform float uShade;
 out vec4 o;
 vec3 heightCol(float h) {
-  float t = tanh(0.65 * asinh(h * uGain));   // −1 … 1, log-like for big waves
-  vec3 mid = vec3(0.035, 0.20, 0.30);
-  vec3 lo = vec3(0.01, 0.05, 0.13);
-  vec3 hi = vec3(0.70, 0.95, 1.0);
+  // Gentle on purpose: typical waves use the middle of the range (no hard
+  // black-and-white bands strobing at 10 Hz); only big waves near sources compress.
+  float t = tanh(0.5 * asinh(h * uGain));    // −1 … 1, log-like for big waves
+  vec3 mid = vec3(0.07, 0.25, 0.34);
+  vec3 lo = vec3(0.035, 0.13, 0.21);
+  vec3 hi = vec3(0.40, 0.68, 0.76);
   return t < 0.0 ? mix(mid, lo, -t) : mix(mid, hi, t);
 }
 vec3 inferno(float t) {
@@ -141,11 +143,11 @@ void main() {
       float e = texelFetch(uState, p + ivec2(1, 0), 0).r, w = texelFetch(uState, p + ivec2(-1, 0), 0).r;
       float n = texelFetch(uState, p + ivec2(0, 1), 0).r, s = texelFetch(uState, p + ivec2(0, -1), 0).r;
       float ge = asinh(e * uGain) - asinh(w * uGain), gn = asinh(n * uGain) - asinh(s * uGain);
-      vec3 nrm = normalize(vec3(-ge * 1.6, -gn * 1.6, 1.0));
+      vec3 nrm = normalize(vec3(-ge * 1.2, -gn * 1.2, 1.0));
       vec3 L = normalize(vec3(-0.45, 0.55, 0.7));
       float diff = dot(nrm, L) - L.z;
-      float spec = pow(max(dot(reflect(-L, nrm), vec3(0.0, 0.0, 1.0)), 0.0), 40.0);
-      col += diff * 0.32 + spec * 0.22;
+      float spec = pow(max(dot(reflect(-L, nrm), vec3(0.0, 0.0, 1.0)), 0.0), 60.0);
+      col += diff * 0.14 + spec * 0.05;
     }
     col = mix(col, col * vec3(1.05, 1.15, 0.85) + vec3(0.05, 0.06, 0.0), shallow * 0.9);
   } else {
