@@ -28,13 +28,13 @@ Object.assign(hooks, {
   replaced(from, to) { events.push(['replaced', from.id, to.id]); },
 });
 
-const flagsOf = (b) => (b.bh ? 1 : 0) | (b.comet ? 2 : 0) | (b.debris ? 4 : 0) | (b.noTidal ? 8 : 0) | (b.mine ? 16 : 0) | (b.target ? 32 : 0);
+const flagsOf = (b) => (b.bh ? 1 : 0) | (b.comet ? 2 : 0) | (b.debris ? 4 : 0) | (b.noTidal ? 8 : 0) | (b.mine ? 16 : 0) | (b.target ? 32 : 0) | (b.frozen ? 64 : 0);
 
 function rows() {
   const a = new Float64Array(bodies.length * COLS);
   bodies.forEach((b, i) => {
-    const o = i * COLS;
-    a[o] = b.id; a[o + 1] = b.m; a[o + 2] = b.x; a[o + 3] = b.y; a[o + 4] = b.vx; a[o + 5] = b.vy; a[o + 6] = b.hue;
+    const o = i * COLS, [vx, vy] = motionOf(b);
+    a[o] = b.id; a[o + 1] = b.m; a[o + 2] = b.x; a[o + 3] = b.y; a[o + 4] = vx; a[o + 5] = vy; a[o + 6] = b.hue;
     a[o + 7] = b.tint ? packRGB(b.tint) : -1;
     a[o + 8] = flagsOf(b);
   });
@@ -47,7 +47,7 @@ function load(m) {
     const f = a[o + 8];
     list.push(makeBody(a[o + 2], a[o + 3], a[o + 4], a[o + 5], a[o + 1], {
       id: a[o], hue: a[o + 6], tint: a[o + 7] >= 0 ? unpackRGB(a[o + 7]) : null,
-      bh: !!(f & 1), comet: !!(f & 2), debris: !!(f & 4), noTidal: !!(f & 8), mine: !!(f & 16), target: !!(f & 32),
+      bh: !!(f & 1), comet: !!(f & 2), debris: !!(f & 4), noTidal: !!(f & 8), mine: !!(f & 16), target: !!(f & 32), frozen: !!(f & 64),
     }));
   }
   bodies = list;

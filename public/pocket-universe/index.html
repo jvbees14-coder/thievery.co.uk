@@ -342,6 +342,11 @@ canvas#sky.panning { cursor: grabbing; }
     <dt>Momentum</dt><dd id="infoMomentum">-</dd>
     <dt>Surface</dt><dd id="infoSurface">-</dd>
   </dl>
+  <div class="row">
+    <button class="btn outline" id="followBtn">Follow</button>
+    <button class="btn outline" id="freezeBtn" type="button" title="Hold it exactly where it is. It still pulls on everything else">Freeze</button>
+    <button class="btn outline" id="removeBtn">Remove</button>
+  </div>
   <div class="extra" id="infoExtra">
   <div class="section">
     <span class="sub">Orbit</span>
@@ -365,10 +370,6 @@ canvas#sky.panning { cursor: grabbing; }
       <button class="btn outline" data-k="0" title="Bring it to a standstill">Stop</button>
     </div>
   </div>
-  </div>
-  <div class="row">
-    <button class="btn outline" id="followBtn">Follow</button>
-    <button class="btn outline" id="removeBtn">Remove</button>
   </div>
 </aside>
 
@@ -783,10 +784,10 @@ const COLS = 9; // id, m, x, y, vx, vy, hue, tint, flags
 function snapshot() {
   const n = bodies.length, a = new Float64Array(n * COLS);
   for (let i = 0; i < n; i++) {
-    const b = bodies[i], o = i * COLS;
-    a[o] = b.id; a[o + 1] = b.m; a[o + 2] = b.x; a[o + 3] = b.y; a[o + 4] = b.vx; a[o + 5] = b.vy; a[o + 6] = b.hue;
+    const b = bodies[i], o = i * COLS, [vx, vy] = motionOf(b);
+    a[o] = b.id; a[o + 1] = b.m; a[o + 2] = b.x; a[o + 3] = b.y; a[o + 4] = vx; a[o + 5] = vy; a[o + 6] = b.hue;
     a[o + 7] = b.tint ? packRGB(b.tint) : -1;
-    a[o + 8] = (b.bh ? 1 : 0) | (b.comet ? 2 : 0) | (b.debris ? 4 : 0) | (b.noTidal ? 8 : 0) | (b.mine ? 16 : 0) | (b.target ? 32 : 0);
+    a[o + 8] = (b.bh ? 1 : 0) | (b.comet ? 2 : 0) | (b.debris ? 4 : 0) | (b.noTidal ? 8 : 0) | (b.mine ? 16 : 0) | (b.target ? 32 : 0) | (b.frozen ? 64 : 0);
   }
   return { a, simTime, merges, nextId, sel: selected ? selected.id : -1, follow: cam.follow ? cam.follow.id : -1, ch: challenge ? { ...challenge.counters } : null };
 }
@@ -803,7 +804,7 @@ function bodyFromRow(a, o) {
   const real = realBodies.get(a[o]);
   const b = makeBody(a[o + 2], a[o + 3], a[o + 4], a[o + 5], a[o + 1], {
     id: a[o], hue: a[o + 6], tint: a[o + 7] >= 0 ? unpackRGB(a[o + 7]) : null,
-    bh: !!(f & 1), comet: !!(f & 2), debris: !!(f & 4), noTidal: !!(f & 8), mine: !!(f & 16), target: !!(f & 32),
+    bh: !!(f & 1), comet: !!(f & 2), debris: !!(f & 4), noTidal: !!(f & 8), mine: !!(f & 16), target: !!(f & 32), frozen: !!(f & 64),
     label: real ? real.label : null,
   });
   if (real && real.look) b.look = real.look;
@@ -1489,6 +1490,17 @@ function drawBody(b) {
       }
     }
   }
+  if (b.frozen) {
+    // Held in place: a pale ring with four clamps pointing in.
+    const R = r + 4;
+    ctx.strokeStyle = 'rgba(190,232,255,0.9)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, Math.PI * 2);
+    for (const [ux, uy] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) {
+      const k = Math.SQRT1_2;
+      ctx.moveTo(p.x + ux * k * (R - 2), p.y + uy * k * (R - 2)); ctx.lineTo(p.x + ux * k * (R + 5), p.y + uy * k * (R + 5));
+    }
+    ctx.stroke();
+  }
   if (b.target && challenge) {
     ctx.strokeStyle = 'rgba(127,224,168,0.9)'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(p.x, p.y, r + 9, 0, Math.PI * 2); ctx.stroke();
@@ -1503,7 +1515,7 @@ function drawBody(b) {
 }
 
 function drawOrbitEllipse() {
-  if (!selected) return;
+  if (!selected || selected.frozen) return;
   const o = orbitOf(selected);
   if (!o || !o.bound || o.a * cam.zoom > 6000) return;
   const h = o.host;
@@ -1529,7 +1541,8 @@ function orbitVerdict(x, y, vx, vy, m, r, exclude) {
   if (o.peri < (h.cr + r * 0.35) * 0.85 + 0.5) return { o, kind: 'crash', text: `hits ${nameOf(h)}` };
   for (const b of bodies) {
     if (b === exclude || b === h || b.tint || b.m < 0.5) continue;
-    const ob = orbitOf(b);
+    const fd = b.frozen ? len(b.x - h.x, b.y - h.y) : 0;   // a held body sits at one distance
+    const ob = b.frozen ? { bound: true, host: h, peri: fd, apo: fd } : orbitOf(b);
     if (!ob || !ob.bound || ob.host !== h) continue;
     if (o.peri < ob.apo && o.apo > ob.peri) return { o, kind: 'cross', text: `crosses ${nameOf(b)}'s orbit · ${(o.period / YEAR).toFixed(2)} yr` };
   }
@@ -2004,7 +2017,7 @@ function placeParams() {
   const r = radiusFor(t.m, t.bh);
   let sense = 0;
   for (const b of bodies) {
-    if (b === h || b.tint || b.m < 0.05) continue;
+    if (b === h || b.tint || b.frozen || b.m < 0.05) continue;
     if (strongestPull(b.x, b.y, b) !== h || !isBoundTo(b, h)) continue;
     sense += Math.sign((b.x - h.x) * (b.vy - h.vy) - (b.y - h.y) * (b.vx - h.vx)) * b.m;
   }
@@ -2449,8 +2462,9 @@ function universeData() {
   return {
     v: 1, t: r2(simTime, 2), z: r2(cam.zoom, 4), cx: Math.round(cam.x), cy: Math.round(cam.y),
     b: bodies.map(b => {
-      const row = [r2(b.m, 4), r2(b.x, 2), r2(b.y, 2), r2(b.vx, 4), r2(b.vy, 4), Math.round(b.hue), b.tint ? packRGB(b.tint) : -1,
-        (b.bh ? 1 : 0) | (b.comet ? 2 : 0) | (b.debris ? 4 : 0) | (b.noTidal ? 8 : 0)];
+      const [vx, vy] = motionOf(b);
+      const row = [r2(b.m, 4), r2(b.x, 2), r2(b.y, 2), r2(vx, 4), r2(vy, 4), Math.round(b.hue), b.tint ? packRGB(b.tint) : -1,
+        (b.bh ? 1 : 0) | (b.comet ? 2 : 0) | (b.debris ? 4 : 0) | (b.noTidal ? 8 : 0) | (b.frozen ? 64 : 0)];
       if (b.label) row.push(b.label, b.look || '');
       return row;
     }),
@@ -2492,7 +2506,7 @@ function applyUniverse(data) {
     const tint = num(row[6], 0xffffff);
     const b = makeBody(num(row[1], 1e7), num(row[2], 1e7), num(row[3], 1e4), num(row[4], 1e4), m, {
       hue: num(row[5], 1e4), tint: tint >= 0 ? unpackRGB(tint) : null,
-      bh: !!(f & 1), comet: !!(f & 2), debris: !!(f & 4), noTidal: !!(f & 8),
+      bh: !!(f & 1), comet: !!(f & 2), debris: !!(f & 4), noTidal: !!(f & 8), frozen: !!(f & 64),
     });
     // A name, if it has one, is plain text and short.
     if (typeof row[8] === 'string' && row[8].trim()) nameReal(b, row[8].replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 40), row[9] === 'planet' ? 'planet' : null);
@@ -2680,6 +2694,7 @@ function syncControls() {
   document.querySelectorAll('#masses .btn').forEach((b, i) => { b.setAttribute('aria-pressed', String(i === massIdx)); b.disabled = !!locked && i !== massIdx; });
   $('massReadout').textContent = `· mass ${(challenge && challenge.def.throwM) || MASS_TYPES[massIdx].m}`;
   $('removeBtn').disabled = !!challenge;
+  $('freezeBtn').disabled = !!challenge;
 }
 
 MASS_TYPES.forEach((t, i) => {
@@ -2721,6 +2736,7 @@ function changeCourse(b, change) {
   if (!challenge && roomGuest()) return false;
   if (!b || !challengeAllowsEdit(b)) return false;
   pushUndo();
+  if (b.frozen) setMotion(b, b.hvx, b.hvy, false);   // thrown again: it is let go
   const ovx = b.vx, ovy = b.vy;
   if (change() === false) { undoStack.pop(); return false; }
   if (challenge && challenge.daily) {
@@ -2756,6 +2772,16 @@ $('infoMore').addEventListener('click', () => {
   $('infoMore').textContent = open ? 'Less' : 'Details';
 });
 $('followBtn').addEventListener('click', () => { if (!selected) return; cam.follow = cam.follow === selected ? null : selected; });
+/* Freeze holds a body where it is; let go, it carries on at the speed it had. */
+$('freezeBtn').addEventListener('click', () => {
+  const b = selected;
+  if (!b || challenge || roomGuest()) return;
+  pushUndo();
+  const [vx, vy] = motionOf(b);
+  setMotion(b, vx, vy, !b.frozen);
+  computeAcc();
+  hudTick = 5;
+});
 $('removeBtn').addEventListener('click', () => {
   if (!selected || challenge || roomGuest()) return;
   pushUndo();
@@ -3102,10 +3128,10 @@ function updateHud() {
     $('infoMass').textContent = b.m >= 100 ? b.m.toFixed(0) : b.m.toFixed(2);
     const f = frameFor(b);
     const spd = Math.hypot(b.vx - f.vx, b.vy - f.vy);
-    $('infoSpeed').textContent = spd.toFixed(2);
+    $('infoSpeed').textContent = b.frozen ? 'Frozen' : spd.toFixed(2);
     $('infoMomentum').textContent = fmt(b.m * spd);
     $('infoSurface').textContent = surfaceWord(b);
-    const o = orbitOf(b);
+    const o = b.frozen ? null : orbitOf(b);
     if (!o) {
       for (const id of ['infoHost', 'infoBound', 'infoPeriod', 'infoShape', 'infoPeri', 'infoApo']) $(id).textContent = '-';
     } else {
@@ -3116,7 +3142,11 @@ function updateHud() {
       $('infoPeri').textContent = o.bound ? fmt(o.peri) : '-';
       $('infoApo').textContent = o.bound ? fmt(o.apo) : '-';
     }
+    if (b.frozen) $('infoBound').textContent = 'Frozen in place';
     $('followBtn').textContent = cam.follow === b ? 'Unfollow' : 'Follow';
+    $('freezeBtn').textContent = b.frozen ? 'Unfreeze' : 'Freeze';
+    // Nothing to steer while it is held; dragging it to aim lets it go.
+    document.querySelectorAll('#momentumBtns .btn').forEach(x => { x.disabled = b.frozen; });
   } else {
     if (selected) selected = null;
     card.hidden = true;
@@ -3142,7 +3172,7 @@ let physicsWorker = (() => {
   try { return new Worker('worker.js'); } catch (e) { return null; }
 })();
 let wEpoch = 0, wInFlight = 0, wResult = null, wWant = 0, wApplied = null, wAppliedLen = -1;
-const flagsOf = (b) => (b.bh ? 1 : 0) | (b.comet ? 2 : 0) | (b.debris ? 4 : 0) | (b.noTidal ? 8 : 0) | (b.mine ? 16 : 0) | (b.target ? 32 : 0);
+const flagsOf = (b) => (b.bh ? 1 : 0) | (b.comet ? 2 : 0) | (b.debris ? 4 : 0) | (b.noTidal ? 8 : 0) | (b.mine ? 16 : 0) | (b.target ? 32 : 0) | (b.frozen ? 64 : 0);
 if (physicsWorker) {
   physicsWorker.onmessage = (e) => {
     wInFlight = Math.max(0, wInFlight - 1);
@@ -3199,8 +3229,8 @@ function applyWorkerResult(r) {
     let b = before.get(a[o]);
     if (!b) { b = bodyFromRow(a, o); b.born = r.simTime; }
     else {
-      b.x = a[o + 2]; b.y = a[o + 3]; b.vx = a[o + 4]; b.vy = a[o + 5];
       const f = a[o + 8];
+      b.x = a[o + 2]; b.y = a[o + 3]; setMotion(b, a[o + 4], a[o + 5], !!(f & 64));
       if (b.m !== a[o + 1] || flagsOf(b) !== f) {
         b.m = a[o + 1];
         b.bh = !!(f & 1); b.comet = !!(f & 2); b.debris = !!(f & 4); b.noTidal = !!(f & 8); b.mine = !!(f & 16); b.target = !!(f & 32);
@@ -3367,7 +3397,8 @@ async function packSky(coarse = false) {
   const rows = bodies.map(b => {
     const hue = coarse ? Math.round(b.hue / 10) * 10 : Math.round(b.hue);
     const tint = !b.tint ? -1 : coarse ? packRGB(b.tint.map(c => Math.min(255, (c & 0xf0) | 8))) : packRGB(b.tint);
-    const row = [b.id, Number(b.m.toPrecision(coarse ? 2 : 6)), r2(b.x, dx), r2(b.y, dx), r2(b.vx, dv), r2(b.vy, dv), hue, tint, flagsOf(b)];
+    const [vx, vy] = motionOf(b);
+    const row = [b.id, Number(b.m.toPrecision(coarse ? 2 : 6)), r2(b.x, dx), r2(b.y, dx), r2(vx, dv), r2(vy, dv), hue, tint, flagsOf(b)];
     if (b.label) row.push(b.label, b.look || '');
     return row;
   });
@@ -3392,11 +3423,11 @@ async function applyRoomSky(code) {
     if (!b) {
       b = makeBody(num(r[2], 1e7), num(r[3], 1e7), num(r[4], 1e4), num(r[5], 1e4), mass, {
         id, hue: num(r[6], 1e4), tint: r[7] >= 0 ? unpackRGB(num(r[7], 0xffffff)) : null,
-        bh: !!(f & 1), comet: !!(f & 2), debris: !!(f & 4), noTidal: !!(f & 8), mine: !!(f & 16), target: !!(f & 32),
+        bh: !!(f & 1), comet: !!(f & 2), debris: !!(f & 4), noTidal: !!(f & 8), mine: !!(f & 16), target: !!(f & 32), frozen: !!(f & 64),
       });
       b.born = num(d.t, 1e9);
     } else {
-      b.x = num(r[2], 1e7); b.y = num(r[3], 1e7); b.vx = num(r[4], 1e4); b.vy = num(r[5], 1e4);
+      b.x = num(r[2], 1e7); b.y = num(r[3], 1e7); setMotion(b, num(r[4], 1e4), num(r[5], 1e4), !!(f & 64));
       if (b.m !== mass || flagsOf(b) !== f) {
         b.m = mass; b.bh = !!(f & 1); b.comet = !!(f & 2); b.debris = !!(f & 4); b.noTidal = !!(f & 8); b.mine = !!(f & 16); b.target = !!(f & 32);
         refresh(b);

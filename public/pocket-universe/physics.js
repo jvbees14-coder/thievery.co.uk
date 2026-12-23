@@ -108,8 +108,19 @@ function makeBody(x, y, vx, vy, m, opts = {}) {
     hue: opts.hue ?? Math.random() * 360, tint: opts.tint || null, label: opts.label || null, trail: [], ts: 0, heat: 0, flux: 0, sun: null, born: simTime,
   };
   refresh(b);
+  setMotion(b, vx, vy, !!opts.frozen);
   return b;
 }
+/* A frozen body is held exactly where it is: nothing moves it, though it
+   still pulls on everything else and can still be hit. Its velocity is zero
+   while it is held; the one it had is kept in hvx, hvy for when it is let go,
+   and is what is written down for it (motionOf) in snapshots and codes. */
+function setMotion(b, vx, vy, frozen) {
+  b.frozen = frozen;
+  b.hvx = frozen ? vx : 0; b.hvy = frozen ? vy : 0;
+  b.vx = frozen ? 0 : vx; b.vy = frozen ? 0 : vy;
+}
+const motionOf = (b) => (b.frozen ? [b.hvx, b.hvy] : [b.vx, b.vy]);
 function nameOf(b) { return b.label || `${b.debris ? 'Fragment' : KIND_NAMES[b.kind]} ${b.id}`; }
 
 /* ================= Physics: direct sum for small systems ================= */
@@ -132,7 +143,7 @@ function computeAccDirect() {
       if (r2 < rr * rr && !(a.tint && b.tint)) collisionPairs.push(a, b);
     }
     const a2 = a.ax * a.ax + a.ay * a.ay;
-    if (a2 > maxAcc2) maxAcc2 = a2;
+    if (a2 > maxAcc2 && !a.frozen) maxAcc2 = a2;   // a held body never needs a finer step
   }
 }
 
@@ -187,6 +198,7 @@ function buildTree() {
 const tStack = new Int32Array(8192);
 function treeForce(i) {
   const B = bodies[i]; const x = B.x, y = B.y;
+  if (B.frozen) { B.ax = 0; B.ay = 0; return; }
   let ax = 0, ay = 0, sp = 0;
   tStack[sp++] = 0;
   while (sp) {
@@ -292,7 +304,7 @@ function relativity() {
     if (!h.bh) continue;
     for (let j = 0; j < n; j++) {
       const b = bodies[j];
-      if (b === h || b.bh || b.m >= h.m) continue;
+      if (b === h || b.bh || b.frozen || b.m >= h.m) continue;
       const rx = b.x - h.x, ry = b.y - h.y;
       const r2 = rx * rx + ry * ry + SOFT2;
       const L = rx * (b.vy - h.vy) - ry * (b.vx - h.vx);
@@ -360,9 +372,9 @@ function shatter(a, b, dis) {
   const big = a.m >= b.m ? a : b, small = big === a ? b : a;
   const slots = MAX_BODIES - bodies.length - spawnQueue.length - 10;
   if (slots < 4) return false;
-  const M = a.m + b.m;
-  const cx = (a.x * a.m + b.x * b.m) / M, cy = (a.y * a.m + b.y * b.m) / M;
-  const vx = (a.vx * a.m + b.vx * b.m) / M, vy = (a.vy * a.m + b.vy * b.m) / M;
+  const M = a.m + b.m, held = big.frozen;
+  const cx = held ? big.x : (a.x * a.m + b.x * b.m) / M, cy = held ? big.y : (a.y * a.m + b.y * b.m) / M;
+  const vx = held ? 0 : (a.vx * a.m + b.vx * b.m) / M, vy = held ? 0 : (a.vy * a.m + b.vy * b.m) / M;
   let nx = small.x - big.x, ny = small.y - big.y;
   const nl = len(nx, ny) || 1; nx /= nl; ny /= nl;            // out of the crater
   let dx = small.vx - big.vx, dy = small.vy - big.vy;
@@ -399,7 +411,7 @@ function shatter(a, b, dis) {
   }
   // Share the recoil out over everything, so the total momentum is unchanged.
   const sx = px / M, sy = py / M;
-  big.vx -= sx; big.vy -= sy;
+  if (!held) { big.vx -= sx; big.vy -= sy; }
   for (const f of pieces) { f.vx -= sx; f.vy -= sy; }
   spawnQueue.push(...pieces);
   small.dead = true;
@@ -427,10 +439,12 @@ function merge(a, b) {
   const nx0 = small.x - big.x, ny0 = small.y - big.y;
   const nlen = len(nx0, ny0) || 1;
 
-  big.x = (a.x * a.m + b.x * b.m) / m;
-  big.y = (a.y * a.m + b.y * b.m) / m;
-  big.vx = (a.vx * a.m + b.vx * b.m) / m;
-  big.vy = (a.vy * a.m + b.vy * b.m) / m;
+  if (!big.frozen) {
+    big.x = (a.x * a.m + b.x * b.m) / m;
+    big.y = (a.y * a.m + b.y * b.m) / m;
+    big.vx = (a.vx * a.m + b.vx * b.m) / m;
+    big.vy = (a.vy * a.m + b.vy * b.m) / m;
+  }
   big.m = m;
   big.bh = a.bh || b.bh;
   big.comet = big.comet && small.comet;
@@ -462,7 +476,7 @@ function merge(a, b) {
       frags.push(f);
     }
     // Recoil keeps total momentum the same.
-    big.vx -= px / big.m; big.vy -= py / big.m;
+    if (!big.frozen) { big.vx -= px / big.m; big.vy -= py / big.m; }
     spawnQueue.push(...frags);
   }
 }
@@ -501,7 +515,7 @@ function tidalCheck(dt) {
   if (!hosts.length) return;
   let changed = false;
   for (const s of bodies) {
-    if (s.dead || s.debris || s.tint || s.bh || s.noTidal || s.m >= 200) continue;
+    if (s.dead || s.debris || s.tint || s.bh || s.noTidal || s.frozen || s.m >= 200) continue;
     if (s.m < 0.5 && !s.tideM0) continue;
     let host = null, depth = 0;
     for (const h of hosts) {
@@ -586,9 +600,9 @@ function breakUp(s, h) {
 
 function step(dt) {
   const half = dt / 2;
-  for (const b of bodies) { b.vx += b.ax * half; b.vy += b.ay * half; b.x += b.vx * dt; b.y += b.vy * dt; }
+  for (const b of bodies) { if (b.frozen) continue; b.vx += b.ax * half; b.vy += b.ay * half; b.x += b.vx * dt; b.y += b.vy * dt; }
   computeAcc();
-  for (const b of bodies) { b.vx += b.ax * half; b.vy += b.ay * half; }
+  for (const b of bodies) { if (b.frozen) continue; b.vx += b.ax * half; b.vy += b.ay * half; }
   if (resolveCollisions()) computeAcc();
 }
 
